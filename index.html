@@ -406,6 +406,21 @@ let pingInterval=null;
 let myPing=null;
 let playerPings={};
 let hostMode="auto", netLabel="", relayHosts=[];
+let joinCtx=null, rejoining=false, leftOnPurpose=false;
+/* Network tolerances. Generous on purpose so 300-600 ms players can join and stay. */
+const NET={
+  signalMs:20000,            /* PeerJS signaling server handshake */
+  rtcMs:25000, p2pMs:25000, turnMs:30000, mqttMs:25000, localMs:1500, /* per-attempt join timeouts */
+  brokerConnectMs:12000, brokerGiveUpMs:25000,   /* MQTT relay brokers */
+  relayStaleMs:60000,        /* host drops a silent relay client after this */
+  hostStaleMs:45000,         /* host drops any silent client after this (pings every 2.5s) */
+  clientStaleMs:30000,       /* client treats host as lost after this and auto-reconnects */
+  lobbyGraceMs:45000,        /* lobby seat is held for a dropped player this long */
+  voteKickMs:30000,          /* in-game wait before a vote-kick can start */
+  rejoinWindowMs:90000       /* how long a client keeps trying to get back in */
+};
+const netSleep=ms=>new Promise(r=>setTimeout(r,ms));
+function dropConn(c){try{if(c&&c._relay)c.close(true);else if(c)c.close()}catch(e){}}
 let sfxMuted = false;
 let audioCtx = null;
 
@@ -518,12 +533,17 @@ function startPingLoop(){
     if(!netUp()) return;
     if(isHost){
       for(const [id, conn] of connections){
-        if(conn && conn.open) send(conn, {type:"ping", t:Date.now()});
+        if(!(conn && conn.open)) continue;
+        if(Date.now()-(conn._heard||0) > NET.hostStaleMs){dropConn(conn);continue}   /* long silence = really gone */
+        send(conn, {type:"ping", t:Date.now()});
       }
       updatePingBadge();
     }else{
       const c = connections.get(hostId);
-      if(c && c.open) send(c, {type:"ping", t:Date.now()});
+      if(c && c.open){
+        if(Date.now()-(c._heard||0) > NET.clientStaleMs){dropConn(c);return}         /* triggers auto-reconnect */
+        send(c, {type:"ping", t:Date.now()});
+      }
     }
   }, 2500);
 }
@@ -656,7 +676,7 @@ function renderRuleTags(r){
 function send(conn,msg){try{if(conn&&conn.open)conn.send(msg)}catch(e){console.warn(e)}}
 function sendHost(msg){if(isHost){handleHostAction(myPlayerId,msg)}else{const c=connections.get(hostId);send(c,{type:"action",action:msg})}}
 function broadcastLobby(){
-  const data={type:"lobby",room:myId,rules,players:players.map(p=>({id:p.id,name:p.name,host:p.id===myPlayerId,ping:p.id===myPlayerId?0:(playerPings[p.id]??null)})),started:roomStarted};
+  const data={type:"lobby",room:myId,rules,players:players.map(p=>({id:p.id,name:p.name,host:p.id===myPlayerId,disconnected:!!p.disconnected,ping:p.id===myPlayerId?0:(playerPings[p.id]??null)})),started:roomStarted};
   for(const c of connections.values())send(c,data);
   renderLobby();
 }
@@ -666,10 +686,12 @@ function renderLobby(){
   $("lobbyPlayers").innerHTML=players.map(p=>{
     const pPing = p.id===myPlayerId ? (isHost?0:myPing) : (playerPings[p.id]??null);
     const pingText = pPing!==null ? ` · ${pPing}ms` : "";
-    return `<div class="player"><span>${escapeHtml(p.name)} ${p.id===myPlayerId?"(you)":""}</span><span class="sub">${p.id===myPlayerId&&isHost?"HOST":"CONNECTED"}${pingText}</span></div>`;
+    return `<div class="player"><span>${escapeHtml(p.name)} ${p.id===myPlayerId?"(you)":""}</span><span class="sub">${p.disconnected?"RECONNECTING...":(p.id===myPlayerId&&isHost?"HOST":"CONNECTED")}${p.disconnected?"":pingText}</span></div>`;
   }).join("");
-  $("startBtn").disabled=!isHost||players.length<2||roomStarted;
-  $("lobbyStatus").textContent=roomStarted?"Game in progress":players.length<2?"Waiting for at least one friend...":"Ready to start";
+  const liveCount=players.filter(p=>!p.disconnected).length;
+  const dcNames=players.filter(p=>p.disconnected).map(p=>p.name);
+  $("startBtn").disabled=!isHost||liveCount<2||roomStarted;
+  $("lobbyStatus").textContent=roomStarted?"Game in progress":liveCount<2?(dcNames.length?`Waiting for ${dcNames.join(", ")} to reconnect...`:"Waiting for at least one friend..."):(dcNames.length?`Ready to start (${dcNames.join(", ")} reconnecting, they can still rejoin after the start)`:"Ready to start");
   syncRulesUI();
 }
 const NET_HINTS={
@@ -708,10 +730,18 @@ async function connectPeer(kind,wantId){
     const p=new Peer(wantId||undefined,{debug:1,config:iceConfig(kind)});
     peer=p;let opened=false;
     const fail=e=>{if(opened){console.warn(e);return}clearTimeout(timer);try{p.destroy()}catch(x){}if(peer===p)peer=null;reject(e||new Error("PeerJS error"))};
-    const timer=setTimeout(()=>fail(new Error("PeerJS signaling timed out.")),8000);
-    p.on("open",id=>{opened=true;clearTimeout(timer);myId=id;resolve(id)});
+    const timer=setTimeout(()=>fail(new Error("PeerJS signaling timed out.")),NET.signalMs);
+    p.on("open",id=>{const again=opened;opened=true;clearTimeout(timer);myId=id;resolve(id);if(again&&peer===p)badge(isHost?"HOSTING":"CONNECTED")});
     p.on("error",fail);
-    p.on("disconnected",()=>{if(peer!==p)return;badge("RECONNECTING");try{if(!p.destroyed)p.reconnect()}catch(e){}});
+    p.on("disconnected",()=>{
+      if(peer!==p)return;badge("RECONNECTING");
+      const retry=()=>{
+        if(peer!==p||p.destroyed)return;
+        try{p.reconnect()}catch(e){}
+        setTimeout(()=>{if(peer===p&&!p.destroyed&&p.disconnected)retry()},4000);
+      };
+      retry();
+    });
     p.on("close",()=>{if(peer===p)badge("DISCONNECTED")});
   });
 }
@@ -744,14 +774,14 @@ async function mqttBus(will){
   return new Promise((resolve,reject)=>{
     let done=false;
     BROKERS.forEach((url,i)=>{
-      const c=window.mqtt.connect(url,{clientId:"won_"+uid()+uid(),connectTimeout:6000,reconnectPeriod:3000,keepalive:20,clean:true,will:will||undefined});
+      const c=window.mqtt.connect(url,{clientId:"won_"+uid()+uid(),connectTimeout:NET.brokerConnectMs,reconnectPeriod:3000,keepalive:45,clean:true,will:will||undefined});
       cl[i]=c;c.ok=false;
       c.on("connect",()=>{c.ok=true;[...subs.keys()].forEach(t=>c.subscribe(t));if(!done){done=true;resolve(bus)}});
       c.on("close",()=>{c.ok=false});
       c.on("error",()=>{});
       c.on("message",(t,pl)=>{try{const f=subs.get(t);if(f)f(JSON.parse(pl.toString()),i)}catch(e){}});
     });
-    setTimeout(()=>{if(!done){done=true;bus.close();reject(new Error("No cloud relay broker reachable."))}},9000);
+    setTimeout(()=>{if(!done){done=true;bus.close();reject(new Error("No cloud relay broker reachable."))}},NET.brokerGiveUpMs);
   });
 }
 function startRelayHost(bus,code){
@@ -769,13 +799,20 @@ function startRelayHost(bus,code){
       bus.publish(C,{k:"ack"},via);
       return;
     }
-    if(!c)return;
-    if(m.k==="bye"){if(!c._pending&&via===c.via)c.close(true);return}
+    if(!c){if(m.k!=="bye")bus.publish(C,{k:"gone"},via);return}   /* tell a forgotten client to rejoin */
+    if(m.k==="bye"){
+      if(c._pending||via!==c.via)return;
+      if(m.w){c.willAt=Date.now();return}   /* broker "last will": only a hint, the client may just be reconnecting */
+      c._left=true;c.close(true);return;     /* real, deliberate leave */
+    }
     c.via=via;c.seen=Date.now();
     if(m.k==="ready"){if(c._pending){c._pending=false;c.open=true;c._emit("open")}}
     else if(m.k==="d"&&c.open)c._emit("data",m.d);
   });
-  const sweep=setInterval(()=>conns.forEach(c=>{if(Date.now()-c.seen>15000)c.close(true)}),3000);
+  const sweep=setInterval(()=>conns.forEach(c=>{
+    const now=Date.now();
+    if(now-c.seen>NET.relayStaleMs||(c.willAt&&c.seen<c.willAt&&now-c.willAt>12000))c.close(true);
+  }),3000);
   relayHosts.push({stop(){clearInterval(sweep);conns.forEach(c=>c.close());setTimeout(()=>bus.close(),300)}});
 }
 function relayJoin(bus,code,nm,cid){
@@ -788,22 +825,22 @@ function relayJoin(bus,code,nm,cid){
     c.seen=Date.now();
     if(m.k==="ack"){if(!c.open){c.via=via;bus.lock(via);c.open=true;ready();c._emit("open")}}
     else if(m.k==="d"){c._got=true;c._emit("data",m.d)}
-    else if(m.k==="bye")c.close(true);
+    else if(m.k==="bye"||m.k==="gone")c.close(true);
   });
   const hello=()=>bus.publish(H,{k:"hello",cid,name:nm});
   hello();
   c._t=setInterval(()=>{
     if(!c.open)hello();
-    else{if(!c._got)ready();if(Date.now()-c.seen>15000)c.close(true)}
+    else{if(!c._got)ready();if(Date.now()-c.seen>NET.clientStaleMs)c.close(true)}
   },1500);
   return c;
 }
 function openClient(kind,code,nm){
-  const ms={rtc:11000,p2p:10000,turn:14000,mqtt:10000,local:1500}[kind];
+  const ms={rtc:NET.rtcMs,p2p:NET.p2pMs,turn:NET.turnMs,mqtt:NET.mqttMs,local:NET.localMs}[kind];
   if(kind==="mqtt"||kind==="local"){
     return (async()=>{
       const cid=uid()+uid();
-      const bus=kind==="local"?localBus():await mqttBus({topic:`won/${code}/h`,payload:JSON.stringify({k:"bye",cid}),qos:0});
+      const bus=kind==="local"?localBus():await mqttBus({topic:`won/${code}/h`,payload:JSON.stringify({k:"bye",cid,w:1}),qos:0});
       const c=relayJoin(bus,code,nm,cid);
       return new Promise((res,rej)=>{
         const t=setTimeout(()=>{c.close(true);rej(new Error("No response from host."))},ms);
@@ -817,7 +854,7 @@ function openClient(kind,code,nm){
     try{
       return await new Promise((res,rej)=>{
         const conn=p.connect(code,{reliable:true,metadata:{name:nm}});
-        const t=setTimeout(()=>{try{conn.close()}catch(e){}rej(new Error("Connection timed out."))},ms);
+        const t=setTimeout(()=>{try{if(conn.open)conn.send({type:"leave"})}catch(e){}try{conn.close()}catch(e){}rej(new Error("Connection timed out."))},ms);
         conn.on("open",()=>{clearTimeout(t);res(conn)});
         conn.on("error",e=>{clearTimeout(t);rej(e)});
         p.on("error",e=>{clearTimeout(t);rej(e)});
@@ -831,14 +868,27 @@ function teardownNet(){
   if(peer){try{peer.destroy()}catch(e){}}
   peer=null;netLabel="";
 }
+function scheduleLobbyRemoval(p){
+  clearTimeout(p.dcTimer);
+  p.dcTimer=setTimeout(()=>{
+    if(roomStarted||!p.disconnected||!players.includes(p))return;
+    players=players.filter(x=>x!==p);broadcastLobby();
+  },NET.lobbyGraceMs);
+}
 function addConnection(conn){
   const onOpen=()=>{
+    conn._heard=Date.now();
     if(isHost){
-      if(players.length>=rules.maxPlayers){send(conn,{type:"reject",reason:"This room is full."});conn.close();return}
       const reqName = (conn.metadata&&conn.metadata.name||"Player").slice(0,16);
-      const dcPlayer = players.find(p=>p.disconnected && p.name.toLowerCase()===reqName.toLowerCase());
+      /* Same name as a dropped (or silent) player = that player coming back. */
+      const stale=p=>{const c=connections.get(p.id);return !c||!c.open||Date.now()-(c._heard||0)>6000};
+      const dcPlayer = players.find(p=>p.id!==myId && p.name.toLowerCase()===reqName.toLowerCase() && (p.disconnected||stale(p)));
       if(dcPlayer){
         const oldId = dcPlayer.id;
+        clearTimeout(dcPlayer.dcTimer);
+        const oldConn=connections.get(oldId);
+        if(oldConn&&oldConn!==conn){connections.delete(oldId);oldConn._left=true;dropConn(oldConn)}
+        delete playerPings[oldId];
         dcPlayer.id = conn.peer;
         dcPlayer.disconnected = false;
         dcPlayer.disconnectedAt = null;
@@ -863,6 +913,7 @@ function addConnection(conn){
         if(roomStarted && game){
           game.lastMsg = `${dcPlayer.name} reconnected!`;
           send(conn,{type:"start",state:stateFor(conn.peer)});
+          ensureVoteKickTimer();
           broadcastState();
         }else{
           broadcastLobby();
@@ -872,6 +923,7 @@ function addConnection(conn){
         return;
       }
       if(roomStarted){send(conn,{type:"reject",reason:"Game already started (only disconnected players with their same name can rejoin)."});conn.close();return}
+      if(players.filter(p=>!p.disconnected).length>=rules.maxPlayers){send(conn,{type:"reject",reason:"This room is full."});conn.close();return}
       if(players.some(p=>p.id===conn.peer))return;
       const p={id:conn.peer,name:reqName,hand:[],disconnected:false};
       players.push(p);connections.set(conn.peer,conn);
@@ -888,6 +940,7 @@ function addConnection(conn){
   if(conn.open)onOpen();
   conn.on("data",msg=>{
     if(!msg||typeof msg!=="object")return;
+    conn._heard=Date.now();
     if(msg.type==="ping"){
       send(conn, {type:"pong", t:msg.t});
       return;
@@ -905,30 +958,67 @@ function addConnection(conn){
       return;
     }
     if(isHost){
+      if(msg.type==="leave"){conn._left=true;dropConn(conn);return}
       if(msg.type==="action")handleHostAction(conn.peer,msg.action);
     }else handleClientMessage(msg);
   });
   conn.on("close",()=>{
+    const cur=connections.get(conn.peer);
+    if(cur&&cur!==conn)return;            /* an older connection closing after it was replaced */
     connections.delete(conn.peer);
     delete playerPings[conn.peer];
     if(isHost){
       const p=players.find(x=>x.id===conn.peer);
       if(p && p.id!==myId){
-        if(!roomStarted){players=players.filter(x=>x!==p);playSfx("dc");broadcastLobby();return}
+        if(!roomStarted){
+          playSfx("dc");
+          if(conn._left){players=players.filter(x=>x!==p)}
+          else{p.disconnected=true;p.disconnectedAt=Date.now();scheduleLobbyRemoval(p)}   /* hold the seat, let them come back */
+          broadcastLobby();return;
+        }
         p.disconnected = true;
         p.disconnectedAt = Date.now();
         playSfx("dc");
         if(roomStarted && game){
-          game.lastMsg = `${p.name} disconnected, please wait... (vote kick available in 15s)`;
+          game.lastMsg = `${p.name} disconnected, please wait... (vote kick available in ${Math.round(NET.voteKickMs/1000)}s)`;
           ensureVoteKickTimer();
           broadcastState();
         }else{
           broadcastLobby();
         }
       }
-    }else if(conn.peer===hostId){setMessage("Host disconnected. The room has ended.");badge("HOST LEFT");stopPingLoop();}
+    }else if(conn.peer===hostId){
+      if(leftOnPurpose||!joinCtx){setMessage("Host disconnected. The room has ended.");badge("HOST LEFT");stopPingLoop();}
+      else autoRejoin();
+    }
   });
   conn.on("error",e=>console.warn("Connection error",e));
+}
+/* Client side: connection dropped without the user leaving, so quietly get back in with the same name. */
+async function autoRejoin(){
+  if(rejoining||isHost||!joinCtx||leftOnPurpose)return;
+  rejoining=true;
+  const ctx=joinCtx,t0=Date.now();
+  stopPingLoop();badge("RECONNECTING");
+  const note=m=>{if(roomStarted)setMessage(m);else{const el=$("lobbyStatus");if(el)el.textContent=m}};
+  try{
+    let n=0;
+    while(!leftOnPurpose&&!isHost&&Date.now()-t0<NET.rejoinWindowMs){
+      n++;
+      note(`Connection lost. Reconnecting... (try ${n})`);
+      const plan=ctx.via==="auto"?(ctx.kind==="mqtt"?["mqtt","rtc"]:["rtc","mqtt"]):[ctx.via];
+      let conn=null,used=null;
+      for(const kind of plan){
+        if(leftOnPurpose)break;
+        try{conn=await openClient(kind,ctx.code,ctx.name);used=kind;break}
+        catch(e){console.warn("rejoin",kind,e)}
+      }
+      if(leftOnPurpose){if(conn)dropConn(conn);break}
+      if(conn){finishJoin(conn,used,ctx.via,ctx.code);return}
+      await netSleep(Math.min(6000,1500*n));
+    }
+    if(!leftOnPurpose&&!isHost){setMessage("Could not reconnect. The host may have left, so the room may have ended.");badge("HOST LEFT")}
+  }finally{rejoining=false}
 }
 async function hostRoom(){
   selectedName=name();hostMode=$("netMode").value;status("Starting room...");
@@ -971,6 +1061,15 @@ function pickVia(raw){
   if(!v){try{v=new URLSearchParams(location.search).get("via")}catch(e){}}
   return ["auto","p2p","turn","mqtt","local"].includes(v)?v:$("netMode").value;
 }
+function finishJoin(conn,used,via,code){
+  isHost=false;hostId=code;hostMode=via;netLabel=KIND_TAG[used];
+  if(conn.cid)myId=conn.cid;
+  myPlayerId=myId;
+  joinCtx={code,via,kind:used,name:selectedName};
+  leftOnPurpose=false;
+  $("netInfo").textContent="Connected via "+KIND_NAME[used];
+  addConnection(conn);
+}
 async function joinRoom(overrideCode){
   const raw=overrideCode!==undefined?overrideCode:$("roomInput").value;
   const code=extractRoomCode(raw);
@@ -979,21 +1078,18 @@ async function joinRoom(overrideCode){
   const via=pickVia(raw),plan=via==="auto"?["rtc","mqtt"]:[via];
   let conn=null,used=null;
   for(const kind of plan){
-    status(`Connecting via ${KIND_NAME[kind]}...`);
+    status(`Connecting via ${KIND_NAME[kind]}... (slow connections can take up to ${Math.round(({rtc:NET.rtcMs,p2p:NET.p2pMs,turn:NET.turnMs,mqtt:NET.mqttMs,local:NET.localMs}[kind]||0)/1000)}s)`);
     try{conn=await openClient(kind,code,selectedName);used=kind;break}
     catch(e){console.warn(kind,e);if(plan.length>1)status(`${KIND_NAME[kind]} failed, trying the next connection type...`)}
   }
   $("joinBtn").disabled=false;
   if(!conn){status("Could not reach the host. Check the room code"+(via==="auto"?".":", or try Auto mode."));badge("OFFLINE");return}
-  isHost=false;hostId=code;hostMode=via;netLabel=KIND_TAG[used];
-  if(conn.cid)myId=conn.cid;
-  myPlayerId=myId;
-  $("netInfo").textContent="Connected via "+KIND_NAME[used];
-  addConnection(conn);
+  finishJoin(conn,used,via,code);
   status("Connected. Waiting for room details...");
 }
 function handleClientMessage(msg){
-  if(msg.type==="reject"){status(msg.reason);return}
+  if(msg.type==="reject"){const r=msg.reason;leftOnPurpose=true;leave();status(r);return}
+  if(msg.type==="hostleft"){leftOnPurpose=true;setMessage("Host left. The room has ended.");badge("HOST LEFT");stopPingLoop();return}
   if(msg.type==="welcome"){hostId=msg.host;myPlayerId=msg.playerId;badge("CONNECTED");updatePingBadge();return}
   if(msg.type==="lobby"){
     if(msg.started)return;
@@ -1015,7 +1111,7 @@ function handleClientMessage(msg){
 }
 
 function startGame(){
-  if(!isHost||players.length<2||roomStarted)return;
+  if(!isHost||players.filter(p=>!p.disconnected).length<2||roomStarted)return;
   stopAutoDraw();
   rules=readRulesFromUI();
   let d=makeDeck(rules);
@@ -1042,6 +1138,8 @@ function startGame(){
   };
   roomStarted=true;hasDrawn=false;drawnCardId=null;
   prevTopId=null;prevDeckCount=null;prevHandIds=new Set();selectedCardIds=[];
+  players.forEach(p=>clearTimeout(p.dcTimer));
+  if(players.some(p=>p.disconnected))ensureVoteKickTimer();   /* friend still reconnecting at start: keep their seat, they can rejoin */
   for(const [id,c] of connections)send(c,{type:"start",state:stateFor(id)});
   show("game");$("gameRoom").textContent=myId.slice(0,10);
   renderState(stateFor(myPlayerId));broadcastLobby();
@@ -1503,7 +1601,7 @@ function ensureVoteKickTimer(){
       targetName: dc.name,
       votes: {},
       startedAt: Date.now(),
-      availableAt: Date.now() + 15000
+      availableAt: Date.now() + NET.voteKickMs
     };
   }
   if(voteTimer) clearTimeout(voteTimer);
@@ -1540,9 +1638,9 @@ function resolveVoteKick(){
       targetName: nameStr,
       votes: {},
       startedAt: Date.now(),
-      availableAt: Date.now() + 15000
+      availableAt: Date.now() + NET.voteKickMs
     };
-    if(game) game.lastMsg = `Vote failed. Waiting for ${nameStr} to reconnect (vote kick again in 15s).`;
+    if(game) game.lastMsg = `Vote failed. Waiting for ${nameStr} to reconnect (vote kick again in ${Math.round(NET.voteKickMs/1000)}s).`;
     ensureVoteKickTimer();
   }
 }
@@ -1943,9 +2041,14 @@ $("voteYesBtn").addEventListener("click",()=>{if(lastState&&lastState.voteKick)s
 $("voteNoBtn").addEventListener("click",()=>{if(lastState&&lastState.voteKick)sendHost({type:"voteKick",targetId:lastState.voteKick.targetId,vote:"no"})});
 $("sfxBtn").addEventListener("click",()=>{sfxMuted=!sfxMuted;$("sfxBtn").textContent=sfxMuted?"SFX: OFF":"SFX: ON"});
 function leave(){
+  leftOnPurpose=true;joinCtx=null;
+  let lateDestroy=null;
+  if(isHost){for(const c of connections.values())send(c,{type:"hostleft"})}
+  else{const c=connections.get(hostId);if(c&&c.open)send(c,{type:"leave"});if(peer){lateDestroy=peer;peer=null}}   /* give the goodbye a moment to flush */
   stopAutoDraw();
   stopPingLoop();
   teardownNet();
+  if(lateDestroy)setTimeout(()=>{try{lateDestroy.destroy()}catch(e){}},300);
   isHost=false;myId=null;hostId=null;myPlayerId=null;connections.clear();players=[];game=null;
   roomStarted=false;hasDrawn=false;drawnCardId=null;waitingForColor=false;selectedCardIds=[];pendingCardIds=null;pendingTargetColor=null;
   prevTopId=null;prevDeckCount=null;prevHandIds=new Set();lastState=null;
@@ -1953,7 +2056,7 @@ function leave(){
 }
 $("leaveLobbyBtn").addEventListener("click",leave);
 $("leaveGameBtn").addEventListener("click",leave);
-window.addEventListener("beforeunload",()=>{stopAutoDraw();stopPingLoop();teardownNet()});
+window.addEventListener("beforeunload",()=>{leftOnPurpose=true;if(isHost){for(const c of connections.values())send(c,{type:"hostleft"})}else{const c=connections.get(hostId);if(c&&c.open)send(c,{type:"leave"})}stopAutoDraw();stopPingLoop();teardownNet()});
 
 try{
   const params = new URLSearchParams(window.location.search);
