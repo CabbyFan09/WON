@@ -280,8 +280,20 @@ input:focus,select:focus{border-color:var(--gold)}
         <input id="ruleTargetPlus4" type="checkbox">
       </div>
       <div class="rule-item">
-        <label for="ruleDrawUntilCard">Draw Until card (Wild)<small>Next player draws until your color or wild &amp; auto-plays</small></label>
+        <label for="ruleDrawUntilCard">Draw Until card (Wild)<small>Next player draws until your color or wild, then can play it (or pass)</small></label>
         <input id="ruleDrawUntilCard" type="checkbox">
+      </div>
+      <div class="rule-item">
+        <label for="ruleEveryonePlus2">Everyone +2 card (Wild)<small>Every other player draws 2 instantly</small></label>
+        <input id="ruleEveryonePlus2" type="checkbox">
+      </div>
+      <div class="rule-item">
+        <label for="ruleEveryonePlus4">Everyone +4 card (Wild)<small>Every other player draws 4 instantly</small></label>
+        <input id="ruleEveryonePlus4" type="checkbox">
+      </div>
+      <div class="rule-item">
+        <label for="ruleSkipAll">Skip All card (Wild)<small>Everyone else is skipped, so you go again</small></label>
+        <input id="ruleSkipAll" type="checkbox">
       </div>
     </div>
   </div>
@@ -371,7 +383,7 @@ input:focus,select:focus{border-color:var(--gold)}
 const $ = id => document.getElementById(id);
 const COLORS = ["red","blue","green","yellow"];
 const COLOR_ORDER = {red:0, blue:1, green:2, yellow:3, wild:4};
-const VALUE_ORDER = {"0":0,"1":1,"2":2,"3":3,"4":4,"5":5,"6":6,"7":7,"8":8,"9":9,"Skip":10,"Reverse":11,"+2":12,"T+2":13,"Wild":14,"+4":15,"T+4":16,"DU":17};
+const VALUE_ORDER = {"0":0,"1":1,"2":2,"3":3,"4":4,"5":5,"6":6,"7":7,"8":8,"9":9,"Skip":10,"Reverse":11,"+2":12,"T+2":13,"Wild":14,"+4":15,"T+4":16,"DU":17,"E+2":18,"E+4":19,"SA":20};
 const DEFAULT_RULES = {
   startCards: 7,
   maxPlayers: 4,
@@ -390,7 +402,10 @@ const DEFAULT_RULES = {
   targetPlus2: false,
   targetPlus2Mode: "colored",
   targetPlus4: false,
-  drawUntilCard: false
+  drawUntilCard: false,
+  everyonePlus2: false,
+  everyonePlus4: false,
+  skipAll: false
 };
 
 let peer=null, isHost=false, myId=null, hostId=null, myPlayerId=null;
@@ -466,12 +481,21 @@ const isTargetPlus=v=>v==="T+2"||v==="T+4";
 const isPlusCard=v=>v==="+2"||v==="+4"||v==="T+2"||v==="T+4";
 const isActionOrWild=c=>!isNumberCard(c.value) || c.color==="wild";
 const plusValue=v=>v==="+2"||v==="T+2"?2:v==="+4"||v==="T+4"?4:0;
+const isEveryoneCard=v=>v==="E+2"||v==="E+4";
+const everyoneAmount=v=>v==="E+2"?2:v==="E+4"?4:0;
+const CARD_NAMES={"E+2":"Everyone +2","E+4":"Everyone +4","SA":"Skip All","DU":"Draw Until","T+2":"Target +2","T+4":"Target +4"};
+const cardName=v=>CARD_NAMES[v]||v;
+const DU_START_DELAY_MS=1000;   /* pause before a Draw Until victim starts drawing */
+const AUTO_DRAW_STEP_MS=500;    /* pause between each automatic draw */
 
 function renderCardFace(value){
   if(value==="Wild") return "";
   if(value==="T+2") return "🎯+2";
   if(value==="T+4") return "🎯+4";
   if(value==="DU") return "DU";
+  if(value==="E+2") return "ALL+2";
+  if(value==="E+4") return "ALL+4";
+  if(value==="SA") return `<b style="white-space:normal;text-align:center;line-height:1.05">SKIP<br>ALL</b>`;
   if(value==="Reverse"){
     return `<svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="Reverse">
       <path d="M17 3l4 4-4 4"/>
@@ -562,7 +586,12 @@ function name(){const el=$("playerName");return ((el&&el.value.trim())||"Player"
 function setMessage(text){lastMessage=text;const el=$("message");if(el)el.textContent=text}
 function card(color,value){return {id:uid(),color,value}}
 
+let autoDrawTimeout=null;
 function stopAutoDraw(){
+  if(autoDrawTimeout){
+    clearTimeout(autoDrawTimeout);
+    autoDrawTimeout=null;
+  }
   if(autoDrawInterval){
     clearInterval(autoDrawInterval);
     autoDrawInterval=null;
@@ -593,6 +622,15 @@ function makeDeck(r = rules){
   if(r.drawUntilCard){
     for(let i=0;i<4;i++) d.push(card("wild","DU"));
   }
+  if(r.everyonePlus2){
+    for(let i=0;i<4;i++) d.push(card("wild","E+2"));
+  }
+  if(r.everyonePlus4){
+    for(let i=0;i<4;i++) d.push(card("wild","E+4"));
+  }
+  if(r.skipAll){
+    for(let i=0;i<4;i++) d.push(card("wild","SA"));
+  }
 
   for(let i=d.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}
   return d;
@@ -619,7 +657,10 @@ function readRulesFromUI(){
     targetPlus2: !!($("ruleTargetPlus2")&&$("ruleTargetPlus2").checked),
     targetPlus2Mode: (t2m && t2m.value==="wild") ? "wild" : "colored",
     targetPlus4: !!($("ruleTargetPlus4")&&$("ruleTargetPlus4").checked),
-    drawUntilCard: !!($("ruleDrawUntilCard")&&$("ruleDrawUntilCard").checked)
+    drawUntilCard: !!($("ruleDrawUntilCard")&&$("ruleDrawUntilCard").checked),
+    everyonePlus2: !!($("ruleEveryonePlus2")&&$("ruleEveryonePlus2").checked),
+    everyonePlus4: !!($("ruleEveryonePlus4")&&$("ruleEveryonePlus4").checked),
+    skipAll: !!($("ruleSkipAll")&&$("ruleSkipAll").checked)
   };
 }
 function syncRulesUI(){
@@ -644,6 +685,9 @@ function syncRulesUI(){
   if($("ruleTargetPlus2ModeWrap")) $("ruleTargetPlus2ModeWrap").classList.toggle("hidden", !rules.targetPlus2);
   if($("ruleTargetPlus4")) $("ruleTargetPlus4").checked = !!rules.targetPlus4;
   if($("ruleDrawUntilCard")) $("ruleDrawUntilCard").checked = !!rules.drawUntilCard;
+  if($("ruleEveryonePlus2")) $("ruleEveryonePlus2").checked = !!rules.everyonePlus2;
+  if($("ruleEveryonePlus4")) $("ruleEveryonePlus4").checked = !!rules.everyonePlus4;
+  if($("ruleSkipAll")) $("ruleSkipAll").checked = !!rules.skipAll;
 
   document.querySelectorAll(".rules-box input, .rules-box select").forEach(el => {
     el.disabled = !isHost || roomStarted;
@@ -664,6 +708,9 @@ function renderRuleTags(r){
   if(r.targetPlus2) tags.push(r.targetPlus2Mode==="wild" ? "Target +2 (Wild)" : "Target +2");
   if(r.targetPlus4) tags.push("Target +4 (Wild)");
   if(r.drawUntilCard) tags.push("Draw Until Card");
+  if(r.everyonePlus2) tags.push("Everyone +2");
+  if(r.everyonePlus4) tags.push("Everyone +4");
+  if(r.skipAll) tags.push("Skip All");
   if(r.unoPenalty) tags.push(`WON! +${r.unoPenaltyAmount||2}`);
   else tags.push("No WON! penalty");
   if(r.allowVoluntaryPass) tags.push("Voluntary pass");
@@ -1331,7 +1378,7 @@ function rotateAllHands(steps){
     if(p.hand.length !== 1) game.uno[p.id] = false;
   }
 }
-function runAutoDraw(p,accept,onHit,label){
+function runAutoDraw(p,accept,onHit,label,startDelay=0){
   stopAutoDraw();
   const gen=++autoGen;
   game.autoDrawing=true;
@@ -1343,14 +1390,19 @@ function runAutoDraw(p,accept,onHit,label){
     if(accept(c)){stopAutoDraw();onHit(c);return false}
     game.lastMsg=label;broadcastState();return true;
   };
-  if(step()&&gen===autoGen)autoDrawInterval=setInterval(()=>{step()},500);
+  const begin=()=>{if(step()&&gen===autoGen)autoDrawInterval=setInterval(()=>{step()},AUTO_DRAW_STEP_MS)};
+  if(startDelay>0){
+    autoDrawTimeout=setTimeout(()=>{autoDrawTimeout=null;if(gen===autoGen)begin()},startDelay);
+  }else begin();
 }
+/* Draw Until card: the victim draws until the color (or a wild) shows up, then the card is THEIRS to play or pass. */
 function startDrawUntilColor(t,color){
   runAutoDraw(t,c=>c.color===color||c.color==="wild",c=>{
-    const autoColor=c.color==="wild"?pickMostCommonColor(t.hand.filter(x=>x.id!==c.id)):undefined;
-    game.lastMsg=`${t.name} drew ${c.color==="wild"?"Wild ":""}${c.value} and played it automatically!`;
-    executePlay(t,[c],autoColor);
-  },`${t.name} is drawing until ${color.toUpperCase()} (or Wild)...`);
+    /* step() already marked it as the drawn card, so the host only lets them play that card or pass */
+    const playable=canPlaySingle(c,t);
+    game.lastMsg=`${t.name} drew ${c.color==="wild"?"Wild ":""}${cardName(c.value)}. ${playable?"They can play it or pass.":"They can't play it, so they have to pass."}`;
+    broadcastState();
+  },`${t.name} is drawing until ${color.toUpperCase()} (or Wild)...`,DU_START_DELAY_MS);
 }
 function executePlay(p, rawCards, chosenColor, targetId){
   const cardsToPlay = orderBatchLegalFirst(rawCards, p) || rawCards;
@@ -1374,8 +1426,8 @@ function executePlay(p, rawCards, chosenColor, targetId){
     nextTurn(0);
     const victim = current();
     game.lastMsg = `${p.name} played Draw Until (${game.currentColor.toUpperCase()})! ${victim.name} must draw until ${game.currentColor.toUpperCase()} or Wild.`;
+    startDrawUntilColor(victim, game.currentColor);   /* flags autoDrawing first so nobody can act during the delay */
     broadcastState();
-    startDrawUntilColor(victim, game.currentColor);
     return;
   }
 
@@ -1391,6 +1443,19 @@ function executePlay(p, rawCards, chosenColor, targetId){
     }else{
       reverseNote = " (rotation unchanged)";
     }
+  }
+  let everyoneNote = "", skipAllNote = "";
+  if(isEveryoneCard(lastCard.value)){
+    const each = everyoneAmount(lastCard.value) * count;
+    for(const v of players.filter(x=>x.id!==p.id && !isFinished(x.id))){
+      for(let i=0;i<each;i++) v.hand.push(drawOne());
+      game.uno[v.id] = false;
+    }
+    everyoneNote = ` Everyone else draws ${each}!`;
+  }
+  if(lastCard.value==="SA"){
+    skip = players.filter(x=>x.id!==p.id && !isFinished(x.id)).length;
+    skipAllNote = " Everyone else is skipped!";
   }
   const hasTarget = cardsToPlay.some(c=>isTargetPlus(c.value));
   const plusAdded = cardsToPlay.reduce((acc,c)=>acc+plusValue(c.value),0);
@@ -1465,8 +1530,8 @@ function executePlay(p, rawCards, chosenColor, targetId){
   if(justWon && checkEndCondition()) return;
 
   if(stayOnTurn){game.prevTurnId=p.id;hasDrawn=false;drawnCardId=null}else nextTurn(skip);
-  const playedLabel = count>1 ? `${count}× ${lastCard.value}` : lastCard.value;
-  let msg = `${p.name} played ${playedLabel}${reverseNote}.${zeroNote}${targetNote}`;
+  const playedLabel = count>1 ? `${count}× ${cardName(lastCard.value)}` : cardName(lastCard.value);
+  let msg = `${p.name} played ${playedLabel}${reverseNote}.${zeroNote}${targetNote}${everyoneNote}${skipAllNote}`;
   if(justWon) msg += ` ${p.name} finished (#${game.winners.length})!`;
   if(lastCard.value==="Skip" && count>1) msg = `${p.name} stacked ${count}× Skip!`;
   if(game.pendingDraw>0) msg += ` Stack is now +${game.pendingDraw}!`;
@@ -1740,8 +1805,10 @@ function renderState(s){
   lastState=s;
   const activeRules = s.rules || rules;
   if(!isHost) game={discard:s.discard,currentColor:s.currentColor,turn:s.turn,direction:s.direction,active:s.active,deck:Array(s.deckCount),uno:s.uno,pendingDraw:s.pendingDraw||0,pendingTargetStack:!!s.pendingTargetStack,lastTargetBy:s.lastTargetBy||null,lastTargetedId:s.lastTargetedId||null,prevTurnId:s.prevTurnId||null,pendingSwap:s.pendingSwap||null,autoDrawing:!!s.autoDrawing,winners:s.winners||[],rules:activeRules};
-  hasDrawn=s.drawnBy===s.you;
-  drawnCardId=hasDrawn?s.drawnCardId:null;
+  /* The host's own hasDrawn/drawnCardId are the game's authoritative state, so rendering must never overwrite them. */
+  const myDrawn=s.drawnBy===s.you;
+  const myDrawnId=myDrawn?s.drawnCardId:null;
+  if(!isHost){hasDrawn=myDrawn;drawnCardId=myDrawnId}
   const pendingDraw=s.pendingDraw||0;
   const pendingSwap=s.pendingSwap||null;
   const autoDrawing=!!s.autoDrawing;
@@ -1822,9 +1889,9 @@ function renderState(s){
     }
   }
 
-  $("drawPile").disabled=!isMyTurn||hasDrawn||waitingForColor||pendingDraw>0||!!pendingSwap||autoDrawing;
-  $("drawBtn").disabled=!isMyTurn||hasDrawn||pendingDraw>0||!!pendingSwap||autoDrawing;
-  const canPass = isMyTurn && !pendingSwap && !autoDrawing && (hasDrawn || !!activeRules.allowVoluntaryPass);
+  $("drawPile").disabled=!isMyTurn||myDrawn||waitingForColor||pendingDraw>0||!!pendingSwap||autoDrawing;
+  $("drawBtn").disabled=!isMyTurn||myDrawn||pendingDraw>0||!!pendingSwap||autoDrawing;
+  const canPass = isMyTurn && !pendingSwap && !autoDrawing && (myDrawn || !!activeRules.allowVoluntaryPass);
   $("passBtn").disabled=!canPass;
   $("unoBtn").disabled=!isMyTurn||!(myHand.length===1||myHand.length===2)||!!(s.uno&&s.uno[s.you]);
   const vulnerable = activeRules.unoPenalty ? s.players.find(p=>p.id!==s.you && p.count===1 && !(s.uno&&s.uno[p.id])) : null;
@@ -1883,7 +1950,7 @@ function renderState(s){
       else if(s.pendingTargetStack) canStackThis = canStackOnTarget(c, meObj, s);
       else canStackThis = isPlusCard(c.value);
     }
-    const disabled = !isMyTurn || !!pendingSwap || autoDrawing || !canStackThis || (hasDrawn && c.id!==drawnCardId);
+    const disabled = !isMyTurn || !!pendingSwap || autoDrawing || !canStackThis || (myDrawn && c.id!==myDrawnId);
     return `<button class="card hand-card ${c.color==="wild"?"wild":c.color} ${isSel?"selected":""} ${isNew?"anim-draw":""}" type="button" data-card="${c.id}" aria-label="${escapeHtml(c.color)} ${escapeHtml(c.value)}" ${disabled?"disabled":""}><span>${renderCardFace(c.value)}</span></button>`;
   }).join("");
   const rebuilt=$("hand").dataset.h!==handHtml;
