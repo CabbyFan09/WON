@@ -355,8 +355,8 @@ body.my-turn .table-stage{border-color:#ffd84d44}
         <input id="ruleEveryonePlus2" type="checkbox">
       </div>
       <div class="rule-item">
-        <label for="ruleEveryonePlus4">Everyone +4 card (Wild)<small>Every other player draws 4 instantly</small></label>
-        <input id="ruleEveryonePlus4" type="checkbox">
+        <label for="ruleReverseSkip">Reverse Skip card (Wild)<small>Pick a color, reverse direction, then skip the next player</small></label>
+        <input id="ruleReverseSkip" type="checkbox">
       </div>
       <div class="rule-item">
         <label for="ruleSkipAll">Skip All card (Wild)<small>Everyone else is skipped, so you go again</small></label>
@@ -476,7 +476,7 @@ body.my-turn .table-stage{border-color:#ffd84d44}
 const $ = id => document.getElementById(id);
 const COLORS = ["red","blue","green","yellow"];
 const COLOR_ORDER = {red:0, blue:1, green:2, yellow:3, wild:4};
-const VALUE_ORDER = {"0":0,"1":1,"2":2,"3":3,"4":4,"5":5,"6":6,"7":7,"8":8,"9":9,"Skip":10,"Reverse":11,"+2":12,"T+2":13,"Wild":14,"+4":15,"T+4":16,"DU":17,"E+2":18,"E+4":19,"SA":20};
+const VALUE_ORDER = {"0":0,"1":1,"2":2,"3":3,"4":4,"5":5,"6":6,"7":7,"8":8,"9":9,"Skip":10,"Reverse":11,"+2":12,"T+2":13,"Wild":14,"+4":15,"T+4":16,"DU":17,"E+2":18,"SA":19,"RS":20};
 const DEFAULT_RULES = {
   startCards: 7,
   maxPlayers: 4,
@@ -497,8 +497,8 @@ const DEFAULT_RULES = {
   targetPlus4: false,
   drawUntilCard: false,
   everyonePlus2: false,
-  everyonePlus4: false,
-  skipAll: false
+  skipAll: false,
+  reverseSkip: false
 };
 
 let peer=null, isHost=false, myId=null, hostId=null, myPlayerId=null;
@@ -579,9 +579,9 @@ const isTargetPlus=v=>v==="T+2"||v==="T+4";
 const isPlusCard=v=>v==="+2"||v==="+4"||v==="T+2"||v==="T+4";
 const isActionOrWild=c=>!isNumberCard(c.value) || c.color==="wild";
 const plusValue=v=>v==="+2"||v==="T+2"?2:v==="+4"||v==="T+4"?4:0;
-const isEveryoneCard=v=>v==="E+2"||v==="E+4";
-const everyoneAmount=v=>v==="E+2"?2:v==="E+4"?4:0;
-const CARD_NAMES={"E+2":"Everyone +2","E+4":"Everyone +4","SA":"Skip All","DU":"Draw Until","T+2":"Target +2","T+4":"Target +4"};
+const isEveryoneCard=v=>v==="E+2";
+const everyoneAmount=v=>v==="E+2"?2:0;
+const CARD_NAMES={"E+2":"Everyone +2","SA":"Skip All","RS":"Reverse Skip","DU":"Draw Until","T+2":"Target +2","T+4":"Target +4"};
 const cardName=v=>CARD_NAMES[v]||v;
 const DU_START_DELAY_MS=1000;   /* pause before a Draw Until victim starts drawing */
 const AUTO_DRAW_STEP_MS=500;    /* pause between each automatic draw */
@@ -597,7 +597,7 @@ function renderCardFace(value){
       <path d="M6.5 18l5.5 4.2 5.5-4.2"/>
     </svg>`;
   }
-  if(value==="E+2"||value==="E+4"){
+  if(value==="E+2"){
     const person=cx=>`<circle cx="${cx}" cy="9.5" r="2.7"/><path d="M${cx-5.4} 20.5a5.4 5.4 0 0 1 10.8 0z"/>`;
     return `<svg class="card-icon wide" viewBox="0 0 40 24" fill="currentColor" aria-label="Everyone ${value.slice(1)}">${person(7)}${person(33)}<text x="20" y="16" text-anchor="middle" font-size="12" font-weight="900" font-family="Inter,system-ui,Arial,sans-serif" fill="currentColor">${value.slice(1)}</text></svg>`;
   }
@@ -607,6 +607,14 @@ function renderCardFace(value){
       <circle cx="12" cy="12" r="9.5"/>
       <line x1="5.4" y1="5.4" x2="18.6" y2="18.6" stroke="#202431" stroke-width="5"/>
       <line x1="5.4" y1="5.4" x2="18.6" y2="18.6"/>
+    </svg>`;
+  }
+  if(value==="RS"){
+    return `<svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-label="Reverse Skip">
+      <path d="M17 3l4 4-4 4M21 7H9a4 4 0 0 0-4 4"/>
+      <path d="M7 21l-4-4 4-4M3 17h12a4 4 0 0 0 4-4"/>
+      <circle cx="12" cy="12" r="3.4" fill="#202431" stroke="currentColor" stroke-width="1.5"/>
+      <path d="M9.6 9.6l4.8 4.8" stroke-width="2.5"/>
     </svg>`;
   }
   if(value==="Reverse"){
@@ -738,11 +746,11 @@ function makeDeck(r = rules){
   if(r.everyonePlus2){
     for(let i=0;i<4;i++) d.push(card("wild","E+2"));
   }
-  if(r.everyonePlus4){
-    for(let i=0;i<4;i++) d.push(card("wild","E+4"));
-  }
   if(r.skipAll){
     for(let i=0;i<4;i++) d.push(card("wild","SA"));
+  }
+  if(r.reverseSkip){
+    for(let i=0;i<4;i++) d.push(card("wild","RS"));
   }
 
   for(let i=d.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}
@@ -772,8 +780,8 @@ function readRulesFromUI(){
     targetPlus4: !!($("ruleTargetPlus4")&&$("ruleTargetPlus4").checked),
     drawUntilCard: !!($("ruleDrawUntilCard")&&$("ruleDrawUntilCard").checked),
     everyonePlus2: !!($("ruleEveryonePlus2")&&$("ruleEveryonePlus2").checked),
-    everyonePlus4: !!($("ruleEveryonePlus4")&&$("ruleEveryonePlus4").checked),
-    skipAll: !!($("ruleSkipAll")&&$("ruleSkipAll").checked)
+    skipAll: !!($("ruleSkipAll")&&$("ruleSkipAll").checked),
+    reverseSkip: !!($("ruleReverseSkip")&&$("ruleReverseSkip").checked)
   };
 }
 function syncRulesUI(){
@@ -799,8 +807,8 @@ function syncRulesUI(){
   if($("ruleTargetPlus4")) $("ruleTargetPlus4").checked = !!rules.targetPlus4;
   if($("ruleDrawUntilCard")) $("ruleDrawUntilCard").checked = !!rules.drawUntilCard;
   if($("ruleEveryonePlus2")) $("ruleEveryonePlus2").checked = !!rules.everyonePlus2;
-  if($("ruleEveryonePlus4")) $("ruleEveryonePlus4").checked = !!rules.everyonePlus4;
   if($("ruleSkipAll")) $("ruleSkipAll").checked = !!rules.skipAll;
+  if($("ruleReverseSkip")) $("ruleReverseSkip").checked = !!rules.reverseSkip;
 
   document.querySelectorAll(".rules-box input, .rules-box select").forEach(el => {
     el.disabled = !isHost || roomStarted;
@@ -822,8 +830,8 @@ function renderRuleTags(r){
   if(r.targetPlus4) tags.push("Target +4 (Wild)");
   if(r.drawUntilCard) tags.push("Draw Until Card");
   if(r.everyonePlus2) tags.push("Everyone +2");
-  if(r.everyonePlus4) tags.push("Everyone +4");
   if(r.skipAll) tags.push("Skip All");
+  if(r.reverseSkip) tags.push("Reverse Skip");
   if(r.unoPenalty) tags.push(`WON! +${r.unoPenaltyAmount||2}`);
   else tags.push("No WON! penalty");
   if(r.allowVoluntaryPass) tags.push("Voluntary pass");
@@ -1502,11 +1510,11 @@ function botTurn(){
     const threat=botThreatTarget(p);
     const rank=c=>{
       let score=0;
-      if(c.value==="Skip"||c.value==="Reverse")score+=difficulty==="easy"?1:3;
+      if(c.value==="Skip"||c.value==="Reverse"||c.value==="RS")score+=difficulty==="easy"?1:3;
       if(isPlusCard(c.value))score+=difficulty==="easy"?1:4;
       if(c.color!=="wild")score+=p.hand.filter(x=>x.color===c.color).length*.35;
       if(c.color==="wild")score+=difficulty==="hard"?-1:0;
-      if(threat&&threat.hand.length<=2&&difficulty!=="easy"&&(c.value==="Skip"||c.value==="Reverse"||isPlusCard(c.value)))score+=10;
+      if(threat&&threat.hand.length<=2&&difficulty!=="easy"&&(c.value==="Skip"||c.value==="Reverse"||c.value==="RS"||isPlusCard(c.value)))score+=10;
       if(difficulty==="easy")score+=Math.random()*5;
       if(difficulty==="normal")score+=Math.random()*2;
       return score;
@@ -1871,18 +1879,30 @@ function executePlay(p, rawCards, chosenColor, targetId){
     return;
   }
 
-  let skip = 0, stayOnTurn = false, targetNote = "";
+  let skip = 0, stayOnTurn = false, targetNote = "", skippedPlayer = null;
   if(lastCard.value==="Skip"){
     skip = count;
+    skippedPlayer = expectedNextPlayer;
   }
   let reverseNote = "";
   if(lastCard.value==="Reverse"){
     if(count % 2 === 1){
       game.direction *= -1;
-      if(players.length===2) skip = 1;
+      if(players.length===2){
+        skip = 1;
+        skippedPlayer = expectedNextPlayer;
+      }
     }else{
       reverseNote = " (rotation unchanged)";
     }
+  }
+  if(lastCard.value==="RS"){
+    if(count % 2 === 1) game.direction *= -1;
+    skip = count;
+    skippedPlayer = players[getNextActiveIdx(game.turn, game.direction)] || null;
+    reverseNote = count % 2 === 1
+      ? " (direction reversed; next player skipped)"
+      : " (next players skipped; direction unchanged)";
   }
   let everyoneNote = "", skipAllNote = "";
   if(isEveryoneCard(lastCard.value)){
@@ -1992,8 +2012,8 @@ function executePlay(p, rawCards, chosenColor, targetId){
 
   // React only when a bot genuinely loses its expected turn to an interrupting card.
   const nowCurrent=current();
-  if(lastCard.value==="Skip" && expectedNextPlayer?.bot && nowCurrent?.id!==expectedNextPlayer.id){
-    botReact(expectedNextPlayer,"skip");
+  if((lastCard.value==="Skip" || lastCard.value==="RS") && skippedPlayer?.bot && nowCurrent?.id!==skippedPlayer.id){
+    botReact(skippedPlayer,"skip");
   }else if(lastCard.value==="Reverse" && count%2===1 && expectedNextPlayer?.bot && nowCurrent?.id!==expectedNextPlayer.id){
     botReact(expectedNextPlayer,"reverse");
   }else if(lastCard.value==="SA" && expectedNextPlayer?.bot && nowCurrent?.id!==expectedNextPlayer.id){
@@ -2521,8 +2541,8 @@ function cardInfo(color,value){
   else if(value==="T+4") desc="Pick the next color and choose any player to draw 4.";
   else if(value==="DU") desc="Pick a color. The next player draws until they get that color (or a Wild), then may play it or pass.";
   else if(value==="E+2") desc="Pick a color. Every other player draws 2 cards right away.";
-  else if(value==="E+4") desc="Pick a color. Every other player draws 4 cards right away.";
   else if(value==="SA") desc="Pick a color. Everyone else is skipped, so you play again.";
+  else if(value==="RS") desc="Pick a color. Reverses the direction, then skips the next player in the new direction.";
   return {title,desc};
 }
 let tipTarget=null, tipTimer=null, lastTouchAt=0, suppressClick=false, touchStart=null;
