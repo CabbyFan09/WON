@@ -401,6 +401,7 @@ let selectedCardIds=[];
 let pendingCardIds=null;
 let pendingTargetColor=null;
 let autoDrawInterval=null;
+let autoGen=0, lastRingKey=null;
 let pingInterval=null;
 let myPing=null;
 let playerPings={};
@@ -430,6 +431,7 @@ function playSfx(type){
     else if(type==="pass"){ tone(260,0.1,0,"triangle",0.08); }
     else if(type==="uno"){ tone(523,0.09,0,"triangle",0.14); tone(659,0.09,0.08,"triangle",0.14); tone(784,0.18,0.16,"triangle",0.15); }
     else if(type==="catch"){ tone(220,0.12,0,"sawtooth",0.12); tone(165,0.18,0.1,"sawtooth",0.12); }
+    else if(type==="ring"){ tone(1046,0.4,0,"sine",0.17); tone(2093,0.3,0,"sine",0.05); tone(1046,0.4,0.22,"sine",0.17); tone(2093,0.3,0.22,"sine",0.05); tone(1568,0.55,0.44,"sine",0.14); }
     else if(type==="dc"){ tone(390,0.14,0,"sine",0.1); tone(290,0.2,0.12,"sine",0.1); }
     else if(type==="win"){ tone(523,0.12,0,"triangle",0.14); tone(659,0.12,0.12,"triangle",0.14); tone(784,0.12,0.24,"triangle",0.14); tone(1046,0.3,0.36,"triangle",0.16); }
   }catch(e){}
@@ -545,6 +547,7 @@ function stopAutoDraw(){
     clearInterval(autoDrawInterval);
     autoDrawInterval=null;
   }
+  autoGen++;
   if(game) game.autoDrawing=false;
 }
 
@@ -1225,34 +1228,26 @@ function rotateAllHands(steps){
     if(p.hand.length !== 1) game.uno[p.id] = false;
   }
 }
-function startDrawUntilColor(targetPlayer, targetColor){
+function runAutoDraw(p,accept,onHit,label){
   stopAutoDraw();
-  game.autoDrawing = true;
-  const doStep = () => {
-    if(!game || !game.active || current().id !== targetPlayer.id){
-      stopAutoDraw();
-      return;
-    }
-    const c = drawOne();
-    targetPlayer.hand.push(c);
-    game.uno[targetPlayer.id] = false;
-    hasDrawn = true;
-    drawnCardId = c.id;
-    playSfx("draw");
-    if(c.color === targetColor || c.color === "wild"){
-      stopAutoDraw();
-      const autoColor = c.color==="wild" ? pickMostCommonColor(targetPlayer.hand.filter(x=>x.id!==c.id)) : undefined;
-      game.lastMsg = `${targetPlayer.name} drew ${c.color==="wild"?"Wild ":""}${c.value} and played it automatically!`;
-      executePlay(targetPlayer, [c], autoColor);
-    }else{
-      game.lastMsg = `${targetPlayer.name} is drawing until ${targetColor.toUpperCase()} (or Wild)...`;
-      broadcastState();
-    }
+  const gen=++autoGen;
+  game.autoDrawing=true;
+  const step=()=>{
+    if(gen!==autoGen)return false;
+    if(!game||!game.active||current().id!==p.id){stopAutoDraw();return false}
+    const c=drawOne();
+    p.hand.push(c);game.uno[p.id]=false;hasDrawn=true;drawnCardId=c.id;playSfx("draw");
+    if(accept(c)){stopAutoDraw();onHit(c);return false}
+    game.lastMsg=label;broadcastState();return true;
   };
-  doStep();
-  if(game && game.autoDrawing){
-    autoDrawInterval = setInterval(doStep, 500);
-  }
+  if(step()&&gen===autoGen)autoDrawInterval=setInterval(()=>{step()},500);
+}
+function startDrawUntilColor(t,color){
+  runAutoDraw(t,c=>c.color===color||c.color==="wild",c=>{
+    const autoColor=c.color==="wild"?pickMostCommonColor(t.hand.filter(x=>x.id!==c.id)):undefined;
+    game.lastMsg=`${t.name} drew ${c.color==="wild"?"Wild ":""}${c.value} and played it automatically!`;
+    executePlay(t,[c],autoColor);
+  },`${t.name} is drawing until ${color.toUpperCase()} (or Wild)...`);
 }
 function executePlay(p, rawCards, chosenColor, targetId){
   const cardsToPlay = orderBatchLegalFirst(rawCards, p) || rawCards;
@@ -1281,7 +1276,7 @@ function executePlay(p, rawCards, chosenColor, targetId){
     return;
   }
 
-  let skip = 0;
+  let skip = 0, stayOnTurn = false, targetNote = "";
   if(lastCard.value==="Skip"){
     skip = count;
   }
@@ -1327,9 +1322,14 @@ function executePlay(p, rawCards, chosenColor, targetId){
         : players[getNextActiveIdx(game.turn, game.direction)];
       for(let i=0;i<plusAdded;i++) target.hand.push(drawOne());
       if(hasTarget){
-        game.lastMsg = `${p.name} targeted ${target.name} with +${plusAdded}!`;
+        game.uno[target.id] = false;
+        game.turn = players.findIndex(x=>x.id===target.id);
+        stayOnTurn = !game.rules.skipOnPlus;
+        targetNote = ` ${p.name} targeted ${target.name} with +${plusAdded}!`;
+        skip = 0;
+      }else{
+        skip = game.rules.skipOnPlus ? 1 : 0;
       }
-      skip = (!hasTarget && game.rules.skipOnPlus) ? 1 : 0;
     }
   }
 
@@ -1361,9 +1361,9 @@ function executePlay(p, rawCards, chosenColor, targetId){
   const justWon = recordWinnerIfEmpty(p);
   if(justWon && checkEndCondition()) return;
 
-  nextTurn(skip);
+  if(stayOnTurn){game.prevTurnId=p.id;hasDrawn=false;drawnCardId=null}else nextTurn(skip);
   const playedLabel = count>1 ? `${count}× ${lastCard.value}` : lastCard.value;
-  let msg = `${p.name} played ${playedLabel}${reverseNote}.${zeroNote}`;
+  let msg = `${p.name} played ${playedLabel}${reverseNote}.${zeroNote}${targetNote}`;
   if(justWon) msg += ` ${p.name} finished (#${game.winners.length})!`;
   if(lastCard.value==="Skip" && count>1) msg = `${p.name} stacked ${count}× Skip!`;
   if(game.pendingDraw>0) msg += ` Stack is now +${game.pendingDraw}!`;
@@ -1372,40 +1372,18 @@ function executePlay(p, rawCards, chosenColor, targetId){
   broadcastState();
 }
 function startAutoDraw(p){
-  stopAutoDraw();
-  game.autoDrawing = true;
-  const doStep = () => {
-    if(!game || !game.active || current().id !== p.id){
-      stopAutoDraw();
-      return;
-    }
-    const c = drawOne();
-    p.hand.push(c);
-    game.uno[p.id] = false;
-    hasDrawn = true;
-    drawnCardId = c.id;
-    playSfx("draw");
-    if(canPlaySingle(c, p)){
-      stopAutoDraw();
-      game.lastMsg = `${p.name} drew ${c.value} and played it automatically!`;
-      const autoColor = c.color==="wild" ? pickMostCommonColor(p.hand.filter(x=>x.id!==c.id)) : undefined;
-      const autoTarget = isTargetPlus(c.value) ? players[getNextActiveIdx(game.turn, game.direction)].id : undefined;
-      executePlay(p, [c], autoColor, autoTarget);
-    }else{
-      game.lastMsg = `${p.name} is drawing until playable...`;
-      broadcastState();
-    }
-  };
-  doStep();
-  if(game && game.autoDrawing){
-    autoDrawInterval = setInterval(doStep, 500);
-  }
+  runAutoDraw(p,c=>canPlaySingle(c,p),c=>{
+    game.lastMsg=`${p.name} drew ${c.value} and played it automatically!`;
+    const autoColor=c.color==="wild"?pickMostCommonColor(p.hand.filter(x=>x.id!==c.id)):undefined;
+    const autoTarget=isTargetPlus(c.value)?players[getNextActiveIdx(game.turn,game.direction)].id:undefined;
+    executePlay(p,[c],autoColor,autoTarget);
+  },`${p.name} is drawing until playable...`);
 }
 function handleHostAction(id,a){
   if(!game||!game.active||!a)return;
   const p=players.find(x=>x.id===id);if(!p)return;
   if(a.type==="uno"){
-    if(p.hand.length===1||p.hand.length===2){
+    if((p.hand.length===1||p.hand.length===2)&&id===current().id){
       game.uno[id]=true;game.lastMsg=p.name+" called WON!";playSfx("uno");broadcastState();
     }return;
   }
@@ -1670,6 +1648,9 @@ function renderState(s){
   const myHand=sortCards(rawMyHand);
   const isMyTurn=s.players[s.turn]&&s.players[s.turn].id===s.you&&s.active;
   const multiAllowed = !!(activeRules.allowDuplicates || activeRules.allowSameNumber);
+  const ringKey = isMyTurn ? `${s.top.id}|${s.turn}` : null;
+  if(ringKey && ringKey!==lastRingKey && !pendingSwap && !autoDrawing) playSfx("ring");
+  lastRingKey = ringKey;
 
   selectedCardIds = selectedCardIds.filter(id=>myHand.some(c=>c.id===id));
   if(!isMyTurn||!s.active||pendingSwap||autoDrawing) selectedCardIds=[];
@@ -1742,7 +1723,7 @@ function renderState(s){
   $("drawBtn").disabled=!isMyTurn||hasDrawn||pendingDraw>0||!!pendingSwap||autoDrawing;
   const canPass = isMyTurn && !pendingSwap && !autoDrawing && (hasDrawn || !!activeRules.allowVoluntaryPass);
   $("passBtn").disabled=!canPass;
-  $("unoBtn").disabled=!(myHand.length===1||myHand.length===2)||!!(s.uno&&s.uno[s.you]);
+  $("unoBtn").disabled=!isMyTurn||!(myHand.length===1||myHand.length===2)||!!(s.uno&&s.uno[s.you]);
   const vulnerable = activeRules.unoPenalty ? s.players.find(p=>p.id!==s.you && p.count===1 && !(s.uno&&s.uno[p.id])) : null;
   const catchBtn = $("catchUnoBtn");
   if(vulnerable){
@@ -1790,7 +1771,7 @@ function renderState(s){
 
   const meObj = s.players[me] || {id:s.you, hand:rawMyHand};
   const newHandIds=new Set(myHand.map(c=>c.id));
-  $("hand").innerHTML=myHand.map(c=>{
+  const handHtml=myHand.map(c=>{
     const isNew = prevHandIds.size>0 && !prevHandIds.has(c.id);
     const isSel = selectedCardIds.includes(c.id);
     let canStackThis = true;
@@ -1799,13 +1780,16 @@ function renderState(s){
       else if(s.pendingTargetStack) canStackThis = canStackOnTarget(c, meObj, s);
       else canStackThis = isPlusCard(c.value);
     }
-    const disabled = !isMyTurn || waitingForColor || !!pendingSwap || autoDrawing || !canStackThis;
+    const disabled = !isMyTurn || !!pendingSwap || autoDrawing || !canStackThis || (hasDrawn && c.id!==drawnCardId);
     return `<button class="card hand-card ${c.color==="wild"?"wild":c.color} ${isSel?"selected":""} ${isNew?"anim-draw":""}" type="button" data-card="${c.id}" aria-label="${escapeHtml(c.color)} ${escapeHtml(c.value)}" ${disabled?"disabled":""}><span>${renderCardFace(c.value)}</span></button>`;
   }).join("");
+  const rebuilt=$("hand").dataset.h!==handHtml;
+  if(rebuilt){$("hand").dataset.h=handHtml;$("hand").innerHTML=handHtml}
   prevHandIds=newHandIds;
 
-  $("hand").querySelectorAll("[data-card]").forEach(el=>el.addEventListener("click",()=>{
+  if(rebuilt)$("hand").querySelectorAll("[data-card]").forEach(el=>el.addEventListener("click",()=>{
     const c=myHand.find(x=>x.id===el.dataset.card);if(!c)return;
+    waitingForColor=false;$("colorPicker").classList.add("hidden");const tpk=$("targetPicker");if(tpk)tpk.classList.add("hidden");pendingCardIds=null;pendingTargetColor=null;
     if(!multiAllowed){
       const isTarget = isTargetPlus(c.value);
       if(c.color==="wild"){
@@ -1819,7 +1803,7 @@ function renderState(s){
       if(isTarget){
         pendingCardIds=[c.id];
         pendingTargetColor=null;
-        showTargetPicker(s);
+        showTargetPicker(lastState);
         return;
       }
       sendHost({type:"play",cardIds:[c.id]});
@@ -1839,7 +1823,7 @@ function renderState(s){
         selectedCardIds=[c.id];
       }
     }
-    renderState(s);
+    renderState(lastState);
   }));
 
   if(!isMyTurn||!s.active||pendingSwap||autoDrawing){
