@@ -369,10 +369,10 @@ body.my-turn .table-stage{border-color:#ffd84d44}
       <button id="addBotBtn" type="button">Add bot</button>
     </div>
     <div class="bot-controls">
-      <label class="bot-option"><input id="botKnowledge" type="checkbox"> Track obvious card information</label>
-      <label class="bot-option"><input id="botReactions" type="checkbox" checked> Varied reactions</label>
+      <label class="bot-option"><input id="botKnowledge" type="checkbox" checked> Track obvious card information</label>
+      <label class="bot-option"><input id="botReactions" type="checkbox"> Varied reactions</label>
       <label class="bot-option"><input id="botChatter" type="checkbox"> Random chatter every 10 seconds</label>
-      <label class="bot-option"><input id="botCurse" type="checkbox" checked> Allow stronger profanity when interrupted</label>
+      <label class="bot-option"><input id="botCurse" type="checkbox"> Allow stronger profanity when interrupted</label>
     </div>
     <small class="sub">Bots never receive another player's hidden hand. Card knowledge is limited to public actions and obvious deductions.</small>
   </div>
@@ -561,7 +561,7 @@ let voteTimer = null;
 
 let prevTopId=null, prevDeckCount=null, prevHandIds=new Set();
 let handSortMode="none";
-let botOptions={knowledge:false,reactions:true,chatter:false,curse:false};
+let botOptions={knowledge:true,reactions:false,chatter:false,curse:false};
 let botTurnTimer=null, botChatterTimer=null, botTurnToken=0, botUnoCatchTimer=null;
 let botKnownNoColor={};
 let lastState=null;
