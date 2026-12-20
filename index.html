@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#11131b">
-<title>WON — Private P2P</title>
+<title>WON — Private Rooms</title>
 <style>
 :root{--bg:#11131b;--panel:#1b1f2b;--panel2:#252b3a;--text:#f5f6fa;--muted:#aab1c2;--gold:#ffd84d;--green:#35c985;--red:#f45b69;--blue:#2676db;--yellow:#e8c52f}
 *{box-sizing:border-box}
@@ -35,6 +35,7 @@ input:focus,select:focus{border-color:var(--gold)}
 #setup .actions button{min-height:52px}
 .field{margin-top:16px}
 .field label{display:block;color:var(--muted);font-size:13px;margin-bottom:7px}
+.field small{display:block;color:var(--muted);font-size:12px;margin-top:6px;line-height:1.4}
 #lobby{max-width:780px;margin:4vh auto}
 .roomcode{font-size:clamp(18px,4vw,27px);font-weight:900;letter-spacing:1px;color:var(--gold);overflow-wrap:anywhere}
 .playerlist{display:grid;gap:9px;margin:14px 0 18px}
@@ -167,6 +168,7 @@ input:focus,select:focus{border-color:var(--gold)}
   <h1>Play with your friends</h1>
   <p class="sub">A private WON room. One person hosts, everyone else joins with the room code or invite link.</p>
   <div class="field"><label for="playerName">Your name</label><input id="playerName" maxlength="16" placeholder="Enter a nickname" autocomplete="nickname"></div>
+  <div class="field"><label for="netMode">Connection type</label><select id="netMode"><option value="auto">Auto — use whatever works (recommended)</option><option value="p2p">Direct P2P (WebRTC)</option><option value="turn">Relayed WebRTC (TURN server)</option><option value="mqtt">Cloud relay (WebSocket, no WebRTC)</option><option value="local">This device only (tabs, works offline)</option></select><small id="netHint"></small></div>
   <div class="actions">
     <button id="hostBtn" type="button">Host a game</button>
     <button class="secondary" id="showJoinBtn" type="button">Join a game</button>
@@ -175,8 +177,8 @@ input:focus,select:focus{border-color:var(--gold)}
     <div class="field"><label for="roomInput">Host's room code or invite link</label><input id="roomInput" placeholder="Paste the room code or link" autocapitalize="off" spellcheck="false"></div>
     <button id="joinBtn" type="button" style="width:100%;margin-top:10px">Connect to room</button>
   </div>
-  <div class="status" id="setupStatus">Connecting to the PeerJS signaling service happens when you host or join.</div>
-  <p class="footer-note">Internet connection required. PeerJS Cloud is used for signaling; gameplay data is sent peer-to-peer.</p>
+  <div class="status" id="setupStatus">Pick a connection type (Auto is best), then host or join.</div>
+  <p class="footer-note">Auto tries direct P2P, then relayed WebRTC, then a public WebSocket relay. Relay modes send game data through third-party servers, so keep your room code private.</p>
 </section>
 
 <section id="lobby" class="panel hidden">
@@ -188,6 +190,7 @@ input:focus,select:focus{border-color:var(--gold)}
     </div>
   </div>
   <div class="roomcode" id="roomCode">—</div>
+  <div class="status" id="netInfo"></div>
   <div class="status" id="lobbyStatus">Waiting for players...</div>
 
   <div class="rules-box">
@@ -401,6 +404,7 @@ let autoDrawInterval=null;
 let pingInterval=null;
 let myPing=null;
 let playerPings={};
+let hostMode="auto", netLabel="", relayHosts=[];
 let sfxMuted = false;
 let audioCtx = null;
 
@@ -471,6 +475,7 @@ function renderCardFace(value){
 function getRoomUrl(code){
   const url = new URL(window.location.href);
   url.searchParams.set("room", code);
+  if(hostMode!=="auto")url.searchParams.set("via",hostMode);else url.searchParams.delete("via");
   return url.toString();
 }
 function extractRoomCode(input){
@@ -485,11 +490,11 @@ function extractRoomCode(input){
 }
 
 function status(text){const el=$("setupStatus");if(el)el.textContent=text}
-function badge(text){const el=$("netBadge");if(el)el.textContent=text}
+function badge(text){const el=$("netBadge");if(el)el.textContent=(netLabel&&(text==="HOSTING"||text==="CONNECTED"))?`${text} · ${netLabel}`:text}
 function updatePingBadge(){
   const el = $("pingBadge");
   if(!el) return;
-  if(!peer || (!isHost && !hostId)){
+  if(!netUp() || (!isHost && !hostId)){
     el.classList.add("hidden");
     return;
   }
@@ -508,7 +513,7 @@ function updatePingBadge(){
 function startPingLoop(){
   stopPingLoop();
   pingInterval = setInterval(()=>{
-    if(!peer || peer.destroyed) return;
+    if(!netUp()) return;
     if(isHost){
       for(const [id, conn] of connections){
         if(conn && conn.open) send(conn, {type:"ping", t:Date.now()});
@@ -664,25 +669,162 @@ function renderLobby(){
   $("lobbyStatus").textContent=roomStarted?"Game in progress":players.length<2?"Waiting for at least one friend...":"Ready to start";
   syncRulesUI();
 }
-function connectPeer(){
-  return new Promise((resolve,reject)=>{
-    if(typeof Peer==="undefined"){reject(new Error("PeerJS failed to load. Check your internet and reload."));return}
-    if(peer){try{peer.destroy()}catch(e){} peer=null;}
-    try{
-      peer=new Peer(undefined,{debug:1});
-    }catch(e){
-      reject(new Error("Could not initialize PeerJS: "+(e&&e.message?e.message:String(e))));
-      return;
-    }
-    const timeout=setTimeout(()=>reject(new Error("PeerJS connection timed out. Try again.")),15000);
-    peer.on("open",id=>{clearTimeout(timeout);myId=id;resolve(id)});
-    peer.on("error",err=>{clearTimeout(timeout);reject(err||new Error("PeerJS error"))});
-    peer.on("disconnected",()=>{badge("RECONNECTING");try{if(peer&&!peer.destroyed)peer.reconnect()}catch(e){}});
-    peer.on("close",()=>badge("DISCONNECTED"));
+const NET_HINTS={
+  auto:"Tries direct P2P, then relayed WebRTC (TURN), then a WebSocket relay. Hosts accept all of them at once.",
+  p2p:"Fastest. WebRTC straight between players (STUN only). Can fail on strict networks.",
+  turn:"WebRTC forced through a TURN relay server. Works on most strict networks.",
+  mqtt:"No WebRTC at all: data goes through public MQTT-over-WebSocket brokers. Works almost anywhere online.",
+  local:"Tabs/windows in this same browser only. Works offline, good for testing."
+};
+const KIND_NAME={rtc:"WebRTC (direct, TURN fallback)",p2p:"direct P2P",turn:"TURN relay",mqtt:"cloud relay",local:"this device"};
+const KIND_TAG={rtc:"WEBRTC",p2p:"P2P",turn:"TURN",mqtt:"RELAY",local:"LOCAL"};
+const BROKERS=["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt","wss://test.mosquitto.org:8081"];
+const MQTT_SRC="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js";
+const PEERJS_FB="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js";
+function genCode(){const A="abcdefghjkmnpqrstuvwxyz23456789";return "won-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),x=>A[x%A.length]).join("")}
+function netUp(){return !!(peer&&!peer.destroyed)||relayHosts.length>0||[...connections.values()].some(c=>c._relay&&c.open)}
+function loadScript(src,test){
+  return new Promise((res,rej)=>{
+    if(test()){res();return}
+    const el=document.createElement("script");el.src=src;el.async=true;
+    el.onload=()=>test()?res():rej(new Error("Library failed to start."));
+    el.onerror=()=>rej(new Error("Could not load "+src.split("/")[2]));
+    document.head.appendChild(el);
   });
 }
+function iceConfig(kind){
+  const stun=[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}];
+  if(kind==="p2p")return{iceServers:stun};
+  const turn={urls:["turn:openrelay.metered.ca:80","turn:openrelay.metered.ca:443","turns:openrelay.metered.ca:443?transport=tcp"],username:"openrelayproject",credential:"openrelayproject"};
+  return{iceServers:[...stun,turn],iceTransportPolicy:kind==="turn"?"relay":"all"};
+}
+async function connectPeer(kind,wantId){
+  await loadScript(PEERJS_FB,()=>typeof Peer!=="undefined");
+  if(peer){try{peer.destroy()}catch(e){}peer=null}
+  return new Promise((resolve,reject)=>{
+    const p=new Peer(wantId||undefined,{debug:1,config:iceConfig(kind)});
+    peer=p;let opened=false;
+    const fail=e=>{if(opened){console.warn(e);return}clearTimeout(timer);try{p.destroy()}catch(x){}if(peer===p)peer=null;reject(e||new Error("PeerJS error"))};
+    const timer=setTimeout(()=>fail(new Error("PeerJS signaling timed out.")),8000);
+    p.on("open",id=>{opened=true;clearTimeout(timer);myId=id;resolve(id)});
+    p.on("error",fail);
+    p.on("disconnected",()=>{if(peer!==p)return;badge("RECONNECTING");try{if(!p.destroyed)p.reconnect()}catch(e){}});
+    p.on("close",()=>{if(peer===p)badge("DISCONNECTED")});
+  });
+}
+
+/* ---- Relay transports (non-P2P): same conn interface as PeerJS, over a pub/sub "bus" ---- */
+function mkConn(peerId,metadata,sendRaw,onClose){
+  const h={};
+  const c={_relay:true,peer:peerId,metadata,open:false,seen:Date.now(),_q:null,
+    on(e,f){(h[e]=h[e]||[]).push(f);if(e==="data"&&c._q){const q=c._q;c._q=null;q.forEach(f)}return c},
+    _emit(e,a){if(e==="data"&&!(h.data&&h.data.length)){(c._q=c._q||[]).push(a);return}(h[e]||[]).slice().forEach(f=>{try{f(a)}catch(x){console.warn(x)}})},
+    send(d){if(c.open)sendRaw({k:"d",d})},
+    close(quiet){const was=c.open;c.open=false;if(was&&!quiet)sendRaw({k:"bye"});if(onClose)onClose();if(was&&!c._silent)c._emit("close")}
+  };
+  return c;
+}
+function localBus(){
+  const bc=new BroadcastChannel("won-local"),subs=new Map();
+  bc.onmessage=e=>{const d=e.data||{},f=subs.get(d.t);if(f)f(d.o,0)};
+  return{subscribe:(t,f)=>subs.set(t,f),publish:(t,o)=>bc.postMessage({t,o}),lock(){},close(){try{bc.close()}catch(e){}}};
+}
+async function mqttBus(will){
+  await loadScript(MQTT_SRC,()=>!!window.mqtt);
+  const subs=new Map(),cl=[];
+  const bus={
+    subscribe(t,f){subs.set(t,f);cl.forEach(c=>c&&c.ok&&c.subscribe(t))},
+    publish(t,o,via){const m=JSON.stringify(o);const tg=(via!=null&&cl[via]&&cl[via].ok)?[cl[via]]:cl;tg.forEach(c=>c&&c.ok&&c.publish(t,m))},
+    lock(i){cl.forEach((c,j)=>{if(j!==i&&c)c.end(true)})},
+    close(){cl.forEach(c=>c&&c.end(true))}
+  };
+  return new Promise((resolve,reject)=>{
+    let done=false;
+    BROKERS.forEach((url,i)=>{
+      const c=window.mqtt.connect(url,{clientId:"won_"+uid()+uid(),connectTimeout:6000,reconnectPeriod:3000,keepalive:20,clean:true,will:will||undefined});
+      cl[i]=c;c.ok=false;
+      c.on("connect",()=>{c.ok=true;[...subs.keys()].forEach(t=>c.subscribe(t));if(!done){done=true;resolve(bus)}});
+      c.on("close",()=>{c.ok=false});
+      c.on("error",()=>{});
+      c.on("message",(t,pl)=>{try{const f=subs.get(t);if(f)f(JSON.parse(pl.toString()),i)}catch(e){}});
+    });
+    setTimeout(()=>{if(!done){done=true;bus.close();reject(new Error("No cloud relay broker reachable."))}},9000);
+  });
+}
+function startRelayHost(bus,code){
+  const conns=new Map(),H=`won/${code}/h`;
+  bus.subscribe(H,(m,via)=>{
+    if(!m||!m.cid)return;
+    const C=`won/${code}/c/${m.cid}`;
+    let c=conns.get(m.cid);
+    if(m.k==="hello"){
+      if(c&&!c.open){conns.delete(m.cid);c=null}
+      if(c){c.via=via;bus.publish(C,{k:"ack"},via);return}
+      c=mkConn(m.cid,{name:m.name},o=>bus.publish(C,o,c.via),()=>conns.delete(m.cid));
+      conns.set(m.cid,c);c.via=via;c.seen=Date.now();
+      addConnection(c);
+      bus.publish(C,{k:"ack"},via);
+      c.open=true;c._emit("open");
+      return;
+    }
+    if(!c)return;
+    c.via=via;c.seen=Date.now();
+    if(m.k==="d")c._emit("data",m.d);else if(m.k==="bye")c.close(true);
+  });
+  const sweep=setInterval(()=>conns.forEach(c=>{if(c.open&&Date.now()-c.seen>15000)c.close(true)}),3000);
+  relayHosts.push({stop(){clearInterval(sweep);conns.forEach(c=>c.close());setTimeout(()=>bus.close(),300)}});
+}
+function relayJoin(bus,code,nm,cid){
+  const H=`won/${code}/h`,C=`won/${code}/c/${cid}`;
+  const c=mkConn(code,{name:nm},o=>bus.publish(H,{...o,cid},c.via),()=>{clearInterval(c._t);setTimeout(()=>bus.close(),300)});
+  c.cid=cid;
+  bus.subscribe(C,(m,via)=>{
+    if(!m)return;
+    c.seen=Date.now();
+    if(m.k==="ack"){if(!c.open){c.via=via;bus.lock(via);c.open=true;c._emit("open")}}
+    else if(m.k==="d")c._emit("data",m.d);
+    else if(m.k==="bye")c.close(true);
+  });
+  const hello=()=>bus.publish(H,{k:"hello",cid,name:nm});
+  hello();
+  c._t=setInterval(()=>{if(!c.open)hello();else if(Date.now()-c.seen>15000)c.close(true)},1500);
+  return c;
+}
+function openClient(kind,code,nm){
+  const ms={rtc:11000,p2p:10000,turn:14000,mqtt:10000,local:1500}[kind];
+  if(kind==="mqtt"||kind==="local"){
+    return (async()=>{
+      const cid=uid()+uid();
+      const bus=kind==="local"?localBus():await mqttBus({topic:`won/${code}/h`,payload:JSON.stringify({k:"bye",cid}),qos:0});
+      const c=relayJoin(bus,code,nm,cid);
+      return new Promise((res,rej)=>{
+        const t=setTimeout(()=>{c.close(true);rej(new Error("No response from host."))},ms);
+        c.on("open",()=>{clearTimeout(t);res(c)});
+      });
+    })();
+  }
+  return (async()=>{
+    await connectPeer(kind==="rtc"?"auto":kind);
+    const p=peer;
+    try{
+      return await new Promise((res,rej)=>{
+        const conn=p.connect(code,{reliable:true,metadata:{name:nm}});
+        const t=setTimeout(()=>{try{conn.close()}catch(e){}rej(new Error("Connection timed out."))},ms);
+        conn.on("open",()=>{clearTimeout(t);res(conn)});
+        conn.on("error",e=>{clearTimeout(t);rej(e)});
+        p.on("error",e=>{clearTimeout(t);rej(e)});
+      });
+    }catch(e){try{p.destroy()}catch(x){}if(peer===p)peer=null;throw e}
+  })();
+}
+function teardownNet(){
+  connections.forEach(c=>{if(c._relay){c._silent=true;try{c.close()}catch(e){}}});
+  relayHosts.forEach(r=>{try{r.stop()}catch(e){}});relayHosts=[];
+  if(peer){try{peer.destroy()}catch(e){}}
+  peer=null;netLabel="";
+}
 function addConnection(conn){
-  conn.on("open",()=>{
+  const onOpen=()=>{
     if(isHost){
       if(players.length>=rules.maxPlayers){send(conn,{type:"reject",reason:"This room is full."});conn.close();return}
       const reqName = (conn.metadata&&conn.metadata.name||"Player").slice(0,16);
@@ -733,7 +875,9 @@ function addConnection(conn){
       badge("CONNECTED");
       startPingLoop();
     }
-  });
+  };
+  conn.on("open",onOpen);
+  if(conn.open)onOpen();
   conn.on("data",msg=>{
     if(!msg||typeof msg!=="object")return;
     if(msg.type==="ping"){
@@ -762,6 +906,7 @@ function addConnection(conn){
     if(isHost){
       const p=players.find(x=>x.id===conn.peer);
       if(p && p.id!==myId){
+        if(!roomStarted){players=players.filter(x=>x!==p);playSfx("dc");broadcastLobby();return}
         p.disconnected = true;
         p.disconnectedAt = Date.now();
         playSfx("dc");
@@ -777,41 +922,67 @@ function addConnection(conn){
   });
   conn.on("error",e=>console.warn("Connection error",e));
 }
-function hostRoom(){
-  selectedName=name();status("Connecting to PeerJS...");
+async function hostRoom(){
+  selectedName=name();hostMode=$("netMode").value;status("Starting room...");
   $("hostBtn").disabled=true;
-  connectPeer().then(()=>{
-    isHost=true;myPlayerId=myId;hostId=myId;
+  const want=m=>hostMode==="auto"||hostMode===m;
+  const live=[];let code=genCode(),bus=null;
+  try{
+    const busP=want("mqtt")?mqttBus().catch(e=>{if(hostMode==="mqtt")throw e;return null}):null;
+    const rtcKind=hostMode==="auto"?"rtc":hostMode;
+    if(["auto","p2p","turn"].includes(hostMode)){
+      for(let i=0;i<4;i++){
+        try{await connectPeer(rtcKind==="rtc"?"auto":rtcKind,code);live.push(rtcKind);break}
+        catch(e){if(e&&e.type==="unavailable-id"){code=genCode();continue}if(hostMode!=="auto")throw e;break}
+      }
+    }
+    if(busP){bus=await busP;if(bus)live.push("mqtt")}
+    if(want("local")&&typeof BroadcastChannel!=="undefined")live.push("local");
+    if(!live.length)throw new Error("No connection type could start. Check your internet or pick another type.");
+    isHost=true;myId=code;myPlayerId=code;hostId=code;
     rules={...DEFAULT_RULES};
-    players=[{id:myId,name:selectedName,hand:[]}];connections=new Map();
-    peer.on("connection",addConnection);
+    players=[{id:code,name:selectedName,hand:[]}];connections=new Map();
+    if(peer)peer.on("connection",addConnection);
+    if(bus)startRelayHost(bus,code);
+    if(live.includes("local"))startRelayHost(localBus(),code);
+    netLabel=live.filter(k=>k!=="local").map(k=>KIND_TAG[k]).join("+")||"LOCAL";
+    $("netInfo").textContent="Accepting: "+live.map(k=>KIND_NAME[k]).join(" · ");
     badge("HOSTING");show("lobby");renderLobby();updatePingBadge();startPingLoop();
     $("lobbyStatus").textContent="Room created. Share your room code or invite link!";
-  }).catch(e=>{
+  }catch(e){
     status(e&&e.message?e.message:String(e));
-    badge("OFFLINE");
-  }).finally(()=>{
+    try{if(bus)bus.close()}catch(x){}
+    teardownNet();badge("OFFLINE");
+  }finally{
     $("hostBtn").disabled=false;
-  });
+  }
 }
-function joinRoom(overrideCode){
-  const raw = overrideCode !== undefined ? overrideCode : $("roomInput").value;
-  const code = extractRoomCode(raw);
+function pickVia(raw){
+  let v=null;
+  try{v=new URL(raw).searchParams.get("via")}catch(e){}
+  if(!v){try{v=new URLSearchParams(location.search).get("via")}catch(e){}}
+  return ["auto","p2p","turn","mqtt","local"].includes(v)?v:$("netMode").value;
+}
+async function joinRoom(overrideCode){
+  const raw=overrideCode!==undefined?overrideCode:$("roomInput").value;
+  const code=extractRoomCode(raw);
   if(!code){status("Enter a room code or invite link first.");return}
-  selectedName=name();status("Connecting to host...");
-  $("joinBtn").disabled=true;
-  connectPeer().then(()=>{
-    isHost=false;myPlayerId=myId;hostId=code;
-    const conn=peer.connect(code,{reliable:true,metadata:{name:selectedName}});
-    addConnection(conn);
-    const timer=setTimeout(()=>{if(!players.length&&$("setup").classList.contains("hidden")===false)status("No response from host. Check the code and try again.")},12000);
-    conn.on("open",()=>{clearTimeout(timer);status("Connected. Waiting for room details...")});
-  }).catch(e=>{
-    status(e&&e.message?e.message:String(e));
-    badge("OFFLINE");
-  }).finally(()=>{
-    $("joinBtn").disabled=false;
-  });
+  selectedName=name();$("joinBtn").disabled=true;
+  const via=pickVia(raw),plan=via==="auto"?["rtc","mqtt"]:[via];
+  let conn=null,used=null;
+  for(const kind of plan){
+    status(`Connecting via ${KIND_NAME[kind]}...`);
+    try{conn=await openClient(kind,code,selectedName);used=kind;break}
+    catch(e){console.warn(kind,e);if(plan.length>1)status(`${KIND_NAME[kind]} failed, trying the next connection type...`)}
+  }
+  $("joinBtn").disabled=false;
+  if(!conn){status("Could not reach the host. Check the room code"+(via==="auto"?".":", or try Auto mode."));badge("OFFLINE");return}
+  isHost=false;hostId=code;hostMode=via;netLabel=KIND_TAG[used];
+  if(conn.cid)myId=conn.cid;
+  myPlayerId=myId;
+  $("netInfo").textContent="Connected via "+KIND_NAME[used];
+  addConnection(conn);
+  status("Connected. Waiting for room details...");
 }
 function handleClientMessage(msg){
   if(msg.type==="reject"){status(msg.reason);return}
@@ -1750,6 +1921,8 @@ document.querySelectorAll(".rules-box input, .rules-box select").forEach(el=>{
 });
 
 $("hostBtn").addEventListener("click",hostRoom);
+$("netMode").addEventListener("change",()=>{$("netHint").textContent=NET_HINTS[$("netMode").value]});
+$("netHint").textContent=NET_HINTS.auto;
 $("showJoinBtn").addEventListener("click",()=>$("joinArea").classList.toggle("hidden"));
 $("joinBtn").addEventListener("click",()=>joinRoom());
 $("startBtn").addEventListener("click",startGame);
@@ -1783,15 +1956,15 @@ $("sfxBtn").addEventListener("click",()=>{sfxMuted=!sfxMuted;$("sfxBtn").textCon
 function leave(){
   stopAutoDraw();
   stopPingLoop();
-  if(peer){try{peer.destroy()}catch(e){}}
-  peer=null;isHost=false;myId=null;hostId=null;myPlayerId=null;connections.clear();players=[];game=null;
+  teardownNet();
+  isHost=false;myId=null;hostId=null;myPlayerId=null;connections.clear();players=[];game=null;
   roomStarted=false;hasDrawn=false;drawnCardId=null;waitingForColor=false;selectedCardIds=[];pendingCardIds=null;pendingTargetColor=null;
   prevTopId=null;prevDeckCount=null;prevHandIds=new Set();lastState=null;
   badge("OFFLINE");status("You left the room.");show("setup");
 }
 $("leaveLobbyBtn").addEventListener("click",leave);
 $("leaveGameBtn").addEventListener("click",leave);
-window.addEventListener("beforeunload",()=>{stopAutoDraw();stopPingLoop();if(peer)peer.destroy()});
+window.addEventListener("beforeunload",()=>{stopAutoDraw();stopPingLoop();teardownNet()});
 
 try{
   const params = new URLSearchParams(window.location.search);
