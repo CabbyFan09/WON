@@ -12,6 +12,7 @@ body{margin:0;background:radial-gradient(ellipse at top,#242b40 0%,var(--bg) 65%
 header{display:flex;align-items:center;justify-content:space-between;padding:15px clamp(14px,4vw,42px);border-bottom:1px solid #ffffff16;background:#11131bcc;position:sticky;top:0;z-index:5;backdrop-filter:blur(12px)}
 .logo{font-weight:1000;font-size:28px;letter-spacing:2px;color:var(--gold);text-shadow:0 3px 0 #a54b22}
 .pill{font-size:12px;color:var(--muted);border:1px solid #ffffff22;padding:6px 10px;border-radius:99px}
+.pill.ping-pill{color:var(--green);border-color:#35c98544}
 main{width:min(1100px,100%);margin:auto;padding:22px 16px 50px}
 .panel{background:linear-gradient(145deg,#202636,#191d29);border:1px solid #ffffff18;border-radius:18px;padding:20px;box-shadow:0 15px 45px #0003}
 h1,h2,h3,p{margin-top:0}h1{font-size:clamp(25px,5vw,42px);margin-bottom:8px}h2{font-size:19px}
@@ -70,6 +71,7 @@ input:focus,select:focus{border-color:var(--gold)}
 .seat.finished{border-color:var(--green);opacity:.85}
 .seat strong{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .seat .count{font-size:11px;color:var(--muted);margin-top:2px}
+.seat .ping-tag{font-size:10px;color:#7ee7b3;margin-top:2px;font-weight:700}
 .table-center{display:flex;justify-content:center;align-items:center;gap:clamp(18px,5vw,38px);z-index:2}
 
 .pile{text-align:center;position:relative}.pile small{display:block;color:var(--muted);font-weight:800;letter-spacing:1px;margin-bottom:8px;font-size:11px}
@@ -79,7 +81,9 @@ input:focus,select:focus{border-color:var(--gold)}
 
 .card{width:76px;height:112px;border:3px solid #fff;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:25px;font-weight:1000;color:white;box-shadow:0 7px 14px #0006;position:relative;text-shadow:0 1px 2px #0005;user-select:none}
 .card:before{content:"";position:absolute;inset:8px 12px;border:2px solid #ffffff9c;border-radius:50%;transform:rotate(-25deg)}
-.card span{z-index:1;max-width:90%;font-size:clamp(11px,.72em,1em);white-space:nowrap;overflow-wrap:normal;text-align:center}
+.card span{z-index:1;max-width:90%;font-size:clamp(11px,.72em,1em);white-space:nowrap;overflow-wrap:normal;text-align:center;display:flex;align-items:center;justify-content:center}
+.card svg.card-icon{width:34px;height:34px;display:block;filter:drop-shadow(0 1px 1px #0004)}
+.hand-card svg.card-icon{width:28px;height:28px}
 .red{background:#e83c4b}.blue{background:#2676db}.green{background:#169d68}.yellow{background:#e8c52f;color:#202020;text-shadow:none}
 .wild{background:conic-gradient(#e83c4b 0 25%,#2676db 0 50%,#169d68 0 75%,#e8c52f 0)}
 .wild span{background:#202431;border-radius:50%;padding:9px 4px;color:white}
@@ -141,22 +145,31 @@ input:focus,select:focus{border-color:var(--gold)}
   .seat strong{font-size:11px}
   .seat .count{font-size:10px}
   .card{width:60px;height:90px;font-size:20px}.hand-card{width:51px;height:78px;font-size:17px}
+  .card svg.card-icon{width:26px;height:26px}
+  .hand-card svg.card-icon{width:22px;height:22px}
 }
 </style>
 </head>
 <body>
-<header><div class="logo">WON</div><div class="row" style="gap:8px;flex:0 0 auto"><button class="secondary small" id="sfxBtn" type="button">SFX: ON</button><div class="pill" id="netBadge">OFFLINE</div></div></header>
+<header>
+  <div class="logo">WON</div>
+  <div class="row" style="gap:8px;flex:0 0 auto">
+    <button class="secondary small" id="sfxBtn" type="button">SFX: ON</button>
+    <div class="pill ping-pill hidden" id="pingBadge">PING: -- ms</div>
+    <div class="pill" id="netBadge">OFFLINE</div>
+  </div>
+</header>
 <main>
 <section id="setup" class="panel">
   <h1>Play with your friends</h1>
-  <p class="sub">A private WON room. One person hosts, everyone else joins with the room code.</p>
+  <p class="sub">A private WON room. One person hosts, everyone else joins with the room code or invite link.</p>
   <div class="field"><label for="playerName">Your name</label><input id="playerName" maxlength="16" placeholder="Enter a nickname" autocomplete="nickname"></div>
   <div class="actions">
     <button id="hostBtn" type="button">Host a game</button>
     <button class="secondary" id="showJoinBtn" type="button">Join a game</button>
   </div>
   <div id="joinArea" class="hidden">
-    <div class="field"><label for="roomInput">Host's room code</label><input id="roomInput" placeholder="Paste the room code" autocapitalize="off" spellcheck="false"></div>
+    <div class="field"><label for="roomInput">Host's room code or invite link</label><input id="roomInput" placeholder="Paste the room code or link" autocapitalize="off" spellcheck="false"></div>
     <button id="joinBtn" type="button" style="width:100%;margin-top:10px">Connect to room</button>
   </div>
   <div class="status" id="setupStatus">Connecting to the PeerJS signaling service happens when you host or join.</div>
@@ -164,7 +177,13 @@ input:focus,select:focus{border-color:var(--gold)}
 </section>
 
 <section id="lobby" class="panel hidden">
-  <div class="game-top"><div><h1>Room lobby</h1><p class="sub">Share this code with your friends</p></div><button class="secondary" id="copyBtn" type="button">Copy code</button></div>
+  <div class="game-top">
+    <div><h1>Room lobby</h1><p class="sub">Share this code or invite link with your friends</p></div>
+    <div class="row" style="flex:0 0 auto;gap:8px">
+      <button class="secondary" id="copyBtn" type="button">Copy code</button>
+      <button id="copyLinkBtn" type="button">Copy link</button>
+    </div>
+  </div>
   <div class="roomcode" id="roomCode">—</div>
   <div class="status" id="lobbyStatus">Waiting for players...</div>
 
@@ -251,16 +270,13 @@ input:focus,select:focus{border-color:var(--gold)}
   <div class="rule-tags" id="activeRuleTags"></div>
 
   <div class="table-stage" id="tableStage">
-    <!-- 2 curved arrows showing clockwise or counterclockwise direction -->
     <svg class="direction-svg" id="directionSvg" viewBox="0 0 400 400" aria-hidden="true">
       <defs>
         <marker id="dirArrowHead" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
           <path d="M 0 0 L 10 5 L 0 10 z" fill="#ffd84d" opacity="0.85"/>
         </marker>
       </defs>
-      <!-- Top-right clockwise arc -->
       <path d="M 135 90 A 130 130 0 0 1 265 90" fill="none" stroke="#ffd84d" stroke-width="3.5" stroke-linecap="round" opacity="0.6" marker-end="url(#dirArrowHead)"/>
-      <!-- Bottom-left clockwise arc -->
       <path d="M 265 310 A 130 130 0 0 1 135 310" fill="none" stroke="#ffd84d" stroke-width="3.5" stroke-linecap="round" opacity="0.6" marker-end="url(#dirArrowHead)"/>
     </svg>
     <div class="dir-label" id="dirLabel">↻ CLOCKWISE</div>
@@ -346,8 +362,12 @@ let rules={...DEFAULT_RULES};
 let selectedCardIds=[];
 let pendingCardIds=null;
 let autoDrawInterval=null;
+let pingInterval=null;
+let myPing=null;
+let playerPings={};
 let sfxMuted = false;
 let audioCtx = null;
+
 function playSfx(type){
   if(sfxMuted) return;
   try{
@@ -375,7 +395,7 @@ function playSfx(type){
   }catch(e){}
 }
 
-let voteKick = null; // { targetId, targetName, votes: {}, startedAt, availableAt }
+let voteKick = null;
 let voteTimer = null;
 
 let prevTopId=null, prevDeckCount=null, prevHandIds=new Set();
@@ -386,8 +406,90 @@ const uid=()=>Math.random().toString(36).slice(2,10);
 const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const isNumberCard=v=>/^[0-9]$/.test(v);
 const isPlusCard=v=>v==="+2"||v==="+4";
+const isActionOrWild=c=>!isNumberCard(c.value) || c.color==="wild";
+
+// Card face renderer with UNO-style SVG icons for Reverse (2 arrows) and Skip (prohibited sign)
+function renderCardFace(value){
+  if(value==="Wild") return "";
+  if(value==="Reverse"){
+    return `<svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="Reverse">
+      <path d="M17 3l4 4-4 4"/>
+      <path d="M21 7H9a4 4 0 0 0-4 4"/>
+      <path d="M7 21l-4-4 4-4"/>
+      <path d="M3 17h12a4 4 0 0 0 4-4"/>
+    </svg>`;
+  }
+  if(value==="Skip"){
+    return `<svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-label="Skip">
+      <circle cx="12" cy="12" r="9"/>
+      <line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/>
+    </svg>`;
+  }
+  return escapeHtml(value);
+}
+
+function getRoomUrl(code){
+  const url = new URL(window.location.href);
+  url.searchParams.set("room", code);
+  return url.toString();
+}
+function extractRoomCode(input){
+  const raw = (input || "").trim();
+  if(!raw) return "";
+  try{
+    const url = new URL(raw);
+    const param = url.searchParams.get("room");
+    if(param) return param.trim();
+  }catch(e){}
+  return raw;
+}
+
 function status(text){const el=$("setupStatus");if(el)el.textContent=text}
 function badge(text){const el=$("netBadge");if(el)el.textContent=text}
+function updatePingBadge(){
+  const el = $("pingBadge");
+  if(!el) return;
+  if(!peer || (!isHost && !hostId)){
+    el.classList.add("hidden");
+    return;
+  }
+  el.classList.remove("hidden");
+  if(isHost){
+    el.textContent = "HOST (0 ms)";
+    el.style.color = "var(--green)";
+  }else if(myPing !== null){
+    el.textContent = `PING: ${myPing} ms`;
+    el.style.color = myPing < 100 ? "var(--green)" : (myPing < 220 ? "var(--gold)" : "var(--red)");
+  }else{
+    el.textContent = "PING: -- ms";
+    el.style.color = "var(--muted)";
+  }
+}
+function startPingLoop(){
+  stopPingLoop();
+  pingInterval = setInterval(()=>{
+    if(!peer || peer.destroyed) return;
+    if(isHost){
+      for(const [id, conn] of connections){
+        if(conn && conn.open) send(conn, {type:"ping", t:Date.now()});
+      }
+      updatePingBadge();
+    }else{
+      const c = connections.get(hostId);
+      if(c && c.open) send(c, {type:"ping", t:Date.now()});
+    }
+  }, 2500);
+}
+function stopPingLoop(){
+  if(pingInterval){
+    clearInterval(pingInterval);
+    pingInterval = null;
+  }
+  myPing = null;
+  playerPings = {};
+  updatePingBadge();
+}
+
 function show(section){["setup","lobby","game"].forEach(id=>{const el=$(id);if(el)el.classList.toggle("hidden",id!==section)})}
 function name(){const el=$("playerName");return ((el&&el.value.trim())||"Player").slice(0,16)}
 function setMessage(text){lastMessage=text;const el=$("message");if(el)el.textContent=text}
@@ -478,14 +580,18 @@ function renderRuleTags(r){
 function send(conn,msg){try{if(conn&&conn.open)conn.send(msg)}catch(e){console.warn(e)}}
 function sendHost(msg){if(isHost){handleHostAction(myPlayerId,msg)}else{const c=connections.get(hostId);send(c,{type:"action",action:msg})}}
 function broadcastLobby(){
-  const data={type:"lobby",room:myId,rules,players:players.map(p=>({id:p.id,name:p.name,host:p.id===myPlayerId})),started:roomStarted};
+  const data={type:"lobby",room:myId,rules,players:players.map(p=>({id:p.id,name:p.name,host:p.id===myPlayerId,ping:p.id===myPlayerId?0:(playerPings[p.id]??null)})),started:roomStarted};
   for(const c of connections.values())send(c,data);
   renderLobby();
 }
 function renderLobby(){
   $("roomCode").textContent=(isHost?myId:hostId)||"";
   $("playerCount").textContent=`(${players.length}/${rules.maxPlayers})`;
-  $("lobbyPlayers").innerHTML=players.map(p=>`<div class="player"><span>${escapeHtml(p.name)} ${p.id===myPlayerId?"(you)":""}</span><span class="sub">${p.id===myPlayerId&&isHost?"HOST":"CONNECTED"}</span></div>`).join("");
+  $("lobbyPlayers").innerHTML=players.map(p=>{
+    const pPing = p.id===myPlayerId ? (isHost?0:myPing) : (playerPings[p.id]??null);
+    const pingText = pPing!==null ? ` · ${pPing}ms` : "";
+    return `<div class="player"><span>${escapeHtml(p.name)} ${p.id===myPlayerId?"(you)":""}</span><span class="sub">${p.id===myPlayerId&&isHost?"HOST":"CONNECTED"}${pingText}</span></div>`;
+  }).join("");
   $("startBtn").disabled=!isHost||players.length<2||roomStarted;
   $("lobbyStatus").textContent=roomStarted?"Game in progress":players.length<2?"Waiting for at least one friend...":"Ready to start";
   syncRulesUI();
@@ -542,6 +648,7 @@ function addConnection(conn){
           broadcastLobby();
         }
         badge("HOSTING");
+        startPingLoop();
         return;
       }
       if(roomStarted){send(conn,{type:"reject",reason:"Game already started (only disconnected players with their same name can rejoin)."});conn.close();return}
@@ -550,19 +657,38 @@ function addConnection(conn){
       players.push(p);connections.set(conn.peer,conn);
       send(conn,{type:"welcome",host:myId,playerId:p.id,room:myId});
       broadcastLobby();badge("HOSTING");
+      startPingLoop();
     }else{
       connections.set(conn.peer,conn);
       badge("CONNECTED");
+      startPingLoop();
     }
   });
   conn.on("data",msg=>{
     if(!msg||typeof msg!=="object")return;
+    if(msg.type==="ping"){
+      send(conn, {type:"pong", t:msg.t});
+      return;
+    }
+    if(msg.type==="pong"){
+      const rtt = Math.max(0, Date.now() - (msg.t || Date.now()));
+      if(isHost){
+        playerPings[conn.peer] = rtt;
+        if(roomStarted && game) broadcastState();
+        else broadcastLobby();
+      }else{
+        myPing = rtt;
+        updatePingBadge();
+      }
+      return;
+    }
     if(isHost){
       if(msg.type==="action")handleHostAction(conn.peer,msg.action);
     }else handleClientMessage(msg);
   });
   conn.on("close",()=>{
     connections.delete(conn.peer);
+    delete playerPings[conn.peer];
     if(isHost){
       const p=players.find(x=>x.id===conn.peer);
       if(p && p.id!==myId){
@@ -577,7 +703,7 @@ function addConnection(conn){
           broadcastLobby();
         }
       }
-    }else if(conn.peer===hostId){setMessage("Host disconnected. The room has ended.");badge("HOST LEFT")}
+    }else if(conn.peer===hostId){setMessage("Host disconnected. The room has ended.");badge("HOST LEFT");stopPingLoop();}
   });
   conn.on("error",e=>console.warn("Connection error",e));
 }
@@ -589,8 +715,8 @@ function hostRoom(){
     rules={...DEFAULT_RULES};
     players=[{id:myId,name:selectedName,hand:[]}];connections=new Map();
     peer.on("connection",addConnection);
-    badge("HOSTING");show("lobby");renderLobby();
-    $("lobbyStatus").textContent="Room created. Share your room code!";
+    badge("HOSTING");show("lobby");renderLobby();updatePingBadge();startPingLoop();
+    $("lobbyStatus").textContent="Room created. Share your room code or invite link!";
   }).catch(e=>{
     status(e&&e.message?e.message:String(e));
     badge("OFFLINE");
@@ -598,8 +724,10 @@ function hostRoom(){
     $("hostBtn").disabled=false;
   });
 }
-function joinRoom(){
-  const code=$("roomInput").value.trim();if(!code){status("Enter a room code first.");return}
+function joinRoom(overrideCode){
+  const raw = overrideCode !== undefined ? overrideCode : $("roomInput").value;
+  const code = extractRoomCode(raw);
+  if(!code){status("Enter a room code or invite link first.");return}
   selectedName=name();status("Connecting to host...");
   $("joinBtn").disabled=true;
   connectPeer().then(()=>{
@@ -617,12 +745,15 @@ function joinRoom(){
 }
 function handleClientMessage(msg){
   if(msg.type==="reject"){status(msg.reason);return}
-  if(msg.type==="welcome"){hostId=msg.host;myPlayerId=msg.playerId;badge("CONNECTED");return}
+  if(msg.type==="welcome"){hostId=msg.host;myPlayerId=msg.playerId;badge("CONNECTED");updatePingBadge();return}
   if(msg.type==="lobby"){
     if(msg.started)return;
     hostId=msg.room;
     if(msg.rules) rules={...DEFAULT_RULES,...msg.rules};
-    players=msg.players.map(p=>({...p,hand:[]}));
+    players=msg.players.map(p=>{
+      if(p.ping!==undefined && p.ping!==null) playerPings[p.id]=p.ping;
+      return {...p,hand:[]};
+    });
     show("lobby");renderLobby();return;
   }
   if(msg.type==="start"){
@@ -642,7 +773,14 @@ function startGame(){
   while(d.length < players.length * rules.startCards + 20) d=d.concat(makeDeck());
   for(let i=d.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}
   players.forEach(p=>p.hand=Array.from({length:rules.startCards},()=>d.pop()));
-  let first=d.pop();while(first.color==="wild"){d.unshift(first);first=d.pop()}
+  // Ensure the first card on the table is always a regular number card (no action or wild cards)
+  let first=d.pop();
+  let guard=0;
+  while(isActionOrWild(first) && guard < d.length + 5){
+    d.unshift(first);
+    first=d.pop();
+    guard++;
+  }
   game={
     deck:d,discard:[first],currentColor:first.color,
     turn:0,direction:1,active:true,uno:{},
@@ -657,7 +795,7 @@ function startGame(){
 }
 function publicState(){
   return {
-    players:players.map(p=>({id:p.id,name:p.name,count:p.hand.length,hand:p.hand})),
+    players:players.map(p=>({id:p.id,name:p.name,count:p.hand.length,hand:p.hand,ping:p.id===myPlayerId?0:(playerPings[p.id]??null)})),
     discard:game.discard,top:game.discard.at(-1),currentColor:game.currentColor,
     turn:game.turn,direction:game.direction,active:game.active,
     deckCount:game.deck.length,uno:game.uno,
@@ -815,7 +953,6 @@ function rotateAllHands(steps){
   for(let i = 0; i < n; i++){
     players[(i + shift) % n].hand = oldHands[i];
   }
-  // Reset UNO flags for everyone whose hand size is no longer 1
   for(const p of players){
     if(p.hand.length !== 1) game.uno[p.id] = false;
   }
@@ -867,19 +1004,16 @@ function executePlay(p, rawCards, chosenColor){
     }
   }
 
-  // 0-7 Rule: 0 rotates everyone's hands
   let zeroNote = "";
   if(game.rules.zeroSeven && lastCard.value==="0"){
     rotateAllHands(count);
     zeroNote = ` Everyone's hands rotated ${count} step${count===1?"":"s"}!`;
-    // If rotating caused anyone to have 0 cards, record them
     for(const pl of players){
       recordWinnerIfEmpty(pl);
     }
     if(checkEndCondition()) return;
   }
 
-  // 0-7 Rule: 7 triggers swap target picker (if there is another player)
   const otherPlayers = players.filter(x=>x.id!==p.id);
   if(game.rules.zeroSeven && lastCard.value==="7" && otherPlayers.length>0 && !isFinished(p.id)){
     const allowSkip = count >= 2;
@@ -895,7 +1029,6 @@ function executePlay(p, rawCards, chosenColor){
     return;
   }
 
-  // Check if current player finished
   const justWon = recordWinnerIfEmpty(p);
   if(justWon && checkEndCondition()) return;
 
@@ -1025,8 +1158,7 @@ function handleHostAction(id,a){
     broadcastState();return;
   }
   if(a.type==="pass"){
-    if(game.pendingDraw>0)return;
-    if(!hasDrawn && !game.rules.allowVoluntaryPass)return;
+    if(!hasDrawn && !game.rules.allowVoluntaryPass && game.pendingDraw>0)return;
     const passedVoluntarily = !hasDrawn;
     nextTurn();
     game.lastMsg=passedVoluntarily?`${p.name} passed. ${current().name}'s turn.`:`${current().name}'s turn.`;
@@ -1153,9 +1285,11 @@ function renderCircleSeats(s){
     const winIdx = Array.isArray(s.winners) ? s.winners.findIndex(w=>w.id===p.id) : -1;
     const isFin = winIdx >= 0;
     const unoText = s.uno && s.uno[p.id] ? " · WON" : "";
+    const pPing = isMe ? (s.host ? 0 : myPing) : (p.ping ?? null);
+    const pingTag = (!isDc && pPing !== null) ? `<div class="ping-tag">${pPing} ms</div>` : "";
     const dcBadge = isDc ? `<div class="dc-badge">DISCONNECTED</div>` : "";
     const finBadge = isFin ? `<div class="fin-badge">FINISHED (#${winIdx+1})</div>` : "";
-    return `<div class="seat ${isMe?"me":""} ${isActive?"active":""} ${isDc?"disconnected":""} ${isFin?"finished":""}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%"><strong>${escapeHtml(p.name)}${isMe?" (you)":""}</strong><div class="count">${p.count} card${p.count===1?"":"s"}${unoText}</div>${finBadge}${dcBadge}</div>`;
+    return `<div class="seat ${isMe?"me":""} ${isActive?"active":""} ${isDc?"disconnected":""} ${isFin?"finished":""}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%"><strong>${escapeHtml(p.name)}${isMe?" (you)":""}</strong><div class="count">${p.count} card${p.count===1?"":"s"}${unoText}</div>${pingTag}${finBadge}${dcBadge}</div>`;
   }).join("");
 }
 
@@ -1192,11 +1326,12 @@ function renderState(s){
   if(s.message) setMessage(s.message);
   renderRuleTags(activeRules);
   renderCircleSeats(s);
+  updatePingBadge();
 
   const top=s.top;
   const discardEl=$("discardCard");
   discardEl.className="card "+(top.color==="wild"?"wild":top.color);
-  discardEl.innerHTML=`<span>${top.value==="Wild"?"":escapeHtml(top.value)}</span>`;
+  discardEl.innerHTML=`<span>${renderCardFace(top.value)}</span>`;
   if(prevTopId && prevTopId !== top.id){
     triggerAnim(discardEl, "anim-place");
   }
@@ -1224,7 +1359,6 @@ function renderState(s){
     stackBadge.classList.add("hidden");
   }
 
-  // Swap picker UI for 0-7 rule
   const swapEl = $("swapPicker");
   if(swapEl){
     if(isSwapMine && s.active){
@@ -1245,7 +1379,7 @@ function renderState(s){
 
   $("drawPile").disabled=!isMyTurn||hasDrawn||waitingForColor||pendingDraw>0||!!pendingSwap||autoDrawing;
   $("drawBtn").disabled=!isMyTurn||hasDrawn||pendingDraw>0||!!pendingSwap||autoDrawing;
-  const canPass = isMyTurn && pendingDraw===0 && !pendingSwap && !autoDrawing && (hasDrawn || !!activeRules.allowVoluntaryPass);
+  const canPass = isMyTurn && !pendingSwap && !autoDrawing && (hasDrawn || !!activeRules.allowVoluntaryPass);
   $("passBtn").disabled=!canPass;
   $("unoBtn").disabled=!(myHand.length===1||myHand.length===2)||!!(s.uno&&s.uno[s.you]);
   const vulnerable = activeRules.unoPenalty ? s.players.find(p=>p.id!==s.you && p.count===1 && !(s.uno&&s.uno[p.id])) : null;
@@ -1298,7 +1432,7 @@ function renderState(s){
     const isNew = prevHandIds.size>0 && !prevHandIds.has(c.id);
     const isSel = selectedCardIds.includes(c.id);
     const disabled = !isMyTurn || waitingForColor || !!pendingSwap || autoDrawing || (pendingDraw>0 && (!activeRules.stackPlus || !isPlusCard(c.value)));
-    return `<button class="card hand-card ${c.color==="wild"?"wild":c.color} ${isSel?"selected":""} ${isNew?"anim-draw":""}" type="button" data-card="${c.id}" ${disabled?"disabled":""}><span>${c.value==="Wild"?"":escapeHtml(c.value)}</span></button>`;
+    return `<button class="card hand-card ${c.color==="wild"?"wild":c.color} ${isSel?"selected":""} ${isNew?"anim-draw":""}" type="button" data-card="${c.id}" aria-label="${escapeHtml(c.color)} ${escapeHtml(c.value)}" ${disabled?"disabled":""}><span>${renderCardFace(c.value)}</span></button>`;
   }).join("");
   prevHandIds=newHandIds;
 
@@ -1369,10 +1503,26 @@ document.querySelectorAll(".rules-box input, .rules-box select").forEach(el=>{
 
 $("hostBtn").addEventListener("click",hostRoom);
 $("showJoinBtn").addEventListener("click",()=>$("joinArea").classList.toggle("hidden"));
-$("joinBtn").addEventListener("click",joinRoom);
+$("joinBtn").addEventListener("click",()=>joinRoom());
 $("startBtn").addEventListener("click",startGame);
 $("copyBtn").addEventListener("click",async()=>{
-  try{await navigator.clipboard.writeText(isHost?myId:hostId);$("copyBtn").textContent="Copied!"}catch(e){$("copyBtn").textContent="Select code above"}
+  try{
+    await navigator.clipboard.writeText(isHost?myId:hostId);
+    $("copyBtn").textContent="Copied!";
+    setTimeout(()=>{ $("copyBtn").textContent="Copy code"; }, 1800);
+  }catch(e){$("copyBtn").textContent="Select code above"}
+});
+$("copyLinkBtn").addEventListener("click",async()=>{
+  const code = isHost ? myId : hostId;
+  if(!code) return;
+  const link = getRoomUrl(code);
+  try{
+    await navigator.clipboard.writeText(link);
+    $("copyLinkBtn").textContent="Link copied!";
+    setTimeout(()=>{ $("copyLinkBtn").textContent="Copy link"; }, 1800);
+  }catch(e){
+    prompt("Copy this invite link:", link);
+  }
 });
 $("drawPile").addEventListener("click",()=>{playSfx("draw");sendHost({type:"draw"})});
 $("drawBtn").addEventListener("click",()=>{playSfx("draw");sendHost({type:"draw"})});
@@ -1384,6 +1534,7 @@ $("voteNoBtn").addEventListener("click",()=>{if(lastState&&lastState.voteKick)se
 $("sfxBtn").addEventListener("click",()=>{sfxMuted=!sfxMuted;$("sfxBtn").textContent=sfxMuted?"SFX: OFF":"SFX: ON"});
 function leave(){
   stopAutoDraw();
+  stopPingLoop();
   if(peer){try{peer.destroy()}catch(e){}}
   peer=null;isHost=false;myId=null;hostId=null;myPlayerId=null;connections.clear();players=[];game=null;
   roomStarted=false;hasDrawn=false;drawnCardId=null;waitingForColor=false;selectedCardIds=[];pendingCardIds=null;
@@ -1392,7 +1543,19 @@ function leave(){
 }
 $("leaveLobbyBtn").addEventListener("click",leave);
 $("leaveGameBtn").addEventListener("click",leave);
-window.addEventListener("beforeunload",()=>{stopAutoDraw();if(peer)peer.destroy()});
+window.addEventListener("beforeunload",()=>{stopAutoDraw();stopPingLoop();if(peer)peer.destroy()});
+
+// Auto-join when opening an invite link (?room=...)
+try{
+  const params = new URLSearchParams(window.location.search);
+  const autoRoom = params.get("room");
+  if(autoRoom){
+    $("joinArea").classList.remove("hidden");
+    $("roomInput").value = autoRoom;
+    status("Invite link detected — joining room automatically...");
+    joinRoom(autoRoom);
+  }
+}catch(e){}
 })();
 </script>
 </body>
