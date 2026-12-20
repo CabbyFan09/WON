@@ -72,12 +72,6 @@ The project is distributed as a browser-based HTML game.
 
 The host can add bots to a room and choose a difficulty for each bot.
 
-  Difficulty    Calls UNO    Catches missed UNO
-  ------------ ------------ --------------------
-  Easy          72% chance       85% chance
-  Normal        90% chance       96% chance
-  Hard            Always           Always
-
 Bots make decisions using their own cards and publicly available game
 information. They are not supposed to see other players' hidden hands.
 
