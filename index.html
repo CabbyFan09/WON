@@ -83,11 +83,13 @@ input:focus,select:focus{border-color:var(--gold)}
 .wild-color-pill{margin-top:8px;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;font-size:11px;font-weight:900;letter-spacing:.6px;border:2px solid #fff;color:#fff;box-shadow:0 4px 10px #0005}
 .wild-color-pill.red{background:#e83c4b}.wild-color-pill.blue{background:#2676db}.wild-color-pill.green{background:#169d68}.wild-color-pill.yellow{background:#e8c52f;color:#202020}
 
-.card{width:76px;height:112px;border:3px solid #fff;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:25px;font-weight:1000;color:white;box-shadow:0 7px 14px #0006;position:relative;text-shadow:0 1px 2px #0005;user-select:none}
+.card{padding:0;width:76px;height:112px;border:3px solid #fff;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:25px;font-weight:1000;color:white;box-shadow:0 7px 14px #0006;position:relative;text-shadow:0 1px 2px #0005;user-select:none}
 .card:before{content:"";position:absolute;inset:8px 12px;border:2px solid #ffffff9c;border-radius:50%;transform:rotate(-25deg)}
 .card span{z-index:1;max-width:90%;font-size:clamp(10px,.68em,1em);white-space:nowrap;overflow-wrap:normal;text-align:center;display:flex;align-items:center;justify-content:center}
 .card svg.card-icon{width:34px;height:34px;display:block;filter:drop-shadow(0 1px 1px #0004)}
 .hand-card svg.card-icon{width:28px;height:28px}
+.card svg.card-icon.wide{width:46px;height:28px}
+.hand-card svg.card-icon.wide{width:38px;height:23px}
 .red{background:#e83c4b}.blue{background:#2676db}.green{background:#169d68}.yellow{background:#e8c52f;color:#202020;text-shadow:none}
 .wild{background:conic-gradient(#e83c4b 0 25%,#2676db 0 50%,#169d68 0 75%,#e8c52f 0)}
 .wild span{background:#202431;border-radius:50%;padding:9px 4px;color:white}
@@ -98,9 +100,52 @@ input:focus,select:focus{border-color:var(--gold)}
 .hand-header h2{margin:0}
 #hand{display:flex;justify-content:center;align-items:flex-end;flex-wrap:wrap;gap:8px;min-height:125px;padding:12px 8px 8px}
 .hand-card{width:65px;height:98px;cursor:pointer;transition:transform .16s ease,box-shadow .16s ease,opacity .16s}
-.hand-card:hover:not(:disabled){transform:translateY(-13px)}
-.hand-card:disabled{opacity:.42;cursor:not-allowed}
-.hand-card.selected{transform:translateY(-18px) scale(1.04);outline:3px solid var(--gold);outline-offset:2px;box-shadow:0 12px 22px #ffd84d44}
+.hand-card{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.hand-card.playable{transform:translateY(-6px);border-color:#fff3b0;box-shadow:0 0 0 2px #ffd84dcc,0 0 16px 4px #ffd84d88,0 7px 14px #0006}
+.hand-card.playable:hover{transform:translateY(-13px)}
+.hand-card.unplayable{opacity:.4;filter:grayscale(.6) brightness(.7);cursor:not-allowed;box-shadow:0 3px 6px #0005}
+.hand-card.unplayable:hover{transform:none;filter:grayscale(.6) brightness(.7)}
+.hand-card.idle{cursor:default}
+.hand-card.idle:hover{transform:none;filter:none}
+.hand-card.selected,.hand-card.playable.selected,.hand-card.playable.selected:hover{transform:translateY(-18px) scale(1.04);outline:3px solid var(--gold);outline-offset:2px;box-shadow:0 12px 22px #ffd84d66}
+@keyframes cardShake{0%,100%{translate:0}20%{translate:-5px}40%{translate:5px}60%{translate:-3px}80%{translate:3px}}
+.hand-card.shake{animation:cardShake .3s ease}
+
+/* Your-turn brightness */
+main{position:relative;z-index:1}
+#game>*:not(.game-top){transition:filter .45s ease}
+body.my-turn #game>*:not(.game-top){filter:brightness(1.08)}
+#turnLight{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:0;transition:opacity .5s ease;background:radial-gradient(ellipse at 50% 15%,rgba(255,236,170,.2),rgba(255,255,255,.07) 55%,rgba(255,255,255,.04) 100%)}
+body.my-turn #turnLight{opacity:1}
+body.my-turn .table-stage{border-color:#ffd84d44}
+
+/* Card tooltip */
+.card-tip{position:fixed;z-index:60;max-width:250px;pointer-events:none;background:#0b0e16f5;border:1px solid #ffffff30;border-radius:10px;padding:9px 12px;font-size:12.5px;line-height:1.4;color:var(--text);box-shadow:0 10px 28px #000a}
+.card-tip strong{display:block;color:var(--gold);font-size:13px;margin-bottom:3px}
+.card-tip em{display:block;font-style:normal;font-weight:800;margin-top:5px;font-size:11.5px}
+.card-tip em.ok{color:var(--green)}.card-tip em.no{color:var(--red)}
+
+/* Chat */
+.chat-badge{display:inline-block;min-width:18px;padding:1px 6px;margin-left:6px;border-radius:99px;background:var(--red);color:#fff;font-size:11px;font-weight:900;text-align:center}
+.chat-panel{position:fixed;right:14px;bottom:14px;z-index:40;width:min(340px,calc(100vw - 24px));height:min(380px,58vh);display:flex;flex-direction:column;background:linear-gradient(145deg,#232a3c,#181c28);border:1px solid #ffffff26;border-radius:16px;box-shadow:0 18px 50px #000a;overflow:hidden}
+.chat-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid #ffffff14}
+.chat-log{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:7px}
+.chat-empty{color:var(--muted);font-size:12px;text-align:center;margin:auto}
+.chat-msg{max-width:88%;background:#ffffff12;border-radius:12px;padding:6px 10px;font-size:13px;line-height:1.35;align-self:flex-start;overflow-wrap:anywhere}
+.chat-msg b{display:block;font-size:11px;color:var(--muted);margin-bottom:1px}
+.chat-msg.mine{align-self:flex-end;background:#ffd84d26}
+.chat-msg.mine b{color:var(--gold)}
+.chat-input{display:flex;gap:8px;padding:10px;border-top:1px solid #ffffff14}
+.chat-input input{font-size:16px;padding:10px 12px}
+.chat-input button{flex:0 0 auto}
+.bubble-layer{position:absolute;inset:0;pointer-events:none;z-index:4}
+.chat-bubble{position:absolute;max-width:min(190px,62%);background:#fff;color:#161a24;font-size:13px;font-weight:650;line-height:1.3;padding:7px 11px;border-radius:12px;box-shadow:0 8px 20px #0007;overflow-wrap:anywhere;animation:bubbleIn .22s ease-out;transition:opacity .3s,translate .3s}
+.chat-bubble:after{content:"";position:absolute;left:var(--tail,50%);bottom:-5px;width:11px;height:11px;background:inherit;transform:translateX(-50%) rotate(45deg);border-radius:2px}
+.chat-bubble.below:after{bottom:auto;top:-5px}
+.chat-bubble.mine{background:var(--gold)}
+.chat-bubble.out{opacity:0;translate:0 -5px}
+@keyframes bubbleIn{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+
 #colorPicker{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:10px}
 .colorbtn{width:48px;height:48px;border-radius:50%;border:3px solid white;padding:0}
 .colorbtn.red{background:#e83c4b}.colorbtn.blue{background:#2676db}.colorbtn.green{background:#169d68}.colorbtn.yellow{background:#e8c52f}
@@ -151,10 +196,19 @@ input:focus,select:focus{border-color:var(--gold)}
   .card{width:60px;height:90px;font-size:20px}.hand-card{width:51px;height:78px;font-size:17px}
   .card svg.card-icon{width:26px;height:26px}
   .hand-card svg.card-icon{width:22px;height:22px}
+  .card svg.card-icon.wide{width:40px;height:24px}
+  .hand-card svg.card-icon.wide{width:30px;height:18px}
+  .chat-panel{right:8px;bottom:8px;height:min(340px,52vh)}
+  main{padding-bottom:95px}
+  #chatBtn{position:fixed;right:14px;bottom:16px;z-index:35;width:54px;height:54px;padding:0;border-radius:50%;background:#2d3550;border:2px solid #ffffff40;box-shadow:0 8px 22px #000a;display:flex;align-items:center;justify-content:center}
+  #chatBtn .chat-icon{font-size:24px;line-height:1}
+  #chatBtn .chat-label{display:none}
+  #chatBtn .chat-badge{position:absolute;top:-4px;right:-4px;margin:0;border:2px solid #11131b}
 }
 </style>
 </head>
 <body>
+<div id="turnLight" aria-hidden="true"></div>
 <header>
   <div class="logo">WON</div>
   <div class="row" style="gap:8px;flex:0 0 auto">
@@ -310,7 +364,10 @@ input:focus,select:focus{border-color:var(--gold)}
       <div class="sub">ROOM <span id="gameRoom"></span></div>
       <div id="turnLabel">Waiting...</div>
     </div>
-    <button class="secondary" id="leaveGameBtn" type="button">Leave game</button>
+    <div class="row" style="flex:0 0 auto;gap:8px">
+      <button class="secondary" id="chatBtn" type="button" style="flex:0 0 auto" title="Open chat (Enter)"><span class="chat-icon">💬</span><span class="chat-label"> Chat</span><span class="chat-badge hidden" id="chatBadge">0</span></button>
+      <button class="secondary" id="leaveGameBtn" type="button" style="flex:0 0 auto">Leave game</button>
+    </div>
   </div>
   <div class="rule-tags" id="activeRuleTags"></div>
 
@@ -326,12 +383,13 @@ input:focus,select:focus{border-color:var(--gold)}
     </svg>
     <div class="dir-label" id="dirLabel">↻ CLOCKWISE</div>
     <div class="seat-layer" id="seatLayer"></div>
+    <div class="bubble-layer" id="bubbleLayer"></div>
     <div class="table-center">
       <div class="pile"><small>DRAW PILE</small><button class="card back" id="drawPile" type="button"><span>WON</span></button></div>
       <div class="pile">
         <small>DISCARD PILE</small>
         <div style="position:relative;display:inline-block">
-          <div class="card" id="discardCard"><span>?</span></div>
+          <div class="card" id="discardCard" data-value="" data-color=""><span>?</span></div>
           <div class="stack-badge hidden" id="stackBadge">+0</div>
         </div>
         <div><span class="wild-color-pill hidden" id="wildColorPill">RED</span></div>
@@ -376,6 +434,12 @@ input:focus,select:focus{border-color:var(--gold)}
 </section>
 </main>
 
+<div id="cardTip" class="card-tip hidden" role="tooltip"><strong></strong><span></span><em></em></div>
+<div id="chatPanel" class="chat-panel hidden" role="dialog" aria-label="Chat">
+  <div class="chat-head"><strong>Chat</strong><button class="secondary small" id="chatClose" type="button" aria-label="Close chat">✕</button></div>
+  <div class="chat-log" id="chatLog"><div class="chat-empty">No messages yet. Say hi!</div></div>
+  <div class="chat-input"><input id="chatInput" maxlength="200" placeholder="Message… (Enter to send)" autocomplete="off"><button id="chatSend" type="button">Send</button></div>
+</div>
 <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 (() => {
@@ -462,6 +526,7 @@ function playSfx(type){
     else if(type==="uno"){ tone(523,0.09,0,"triangle",0.14); tone(659,0.09,0.08,"triangle",0.14); tone(784,0.18,0.16,"triangle",0.15); }
     else if(type==="catch"){ tone(220,0.12,0,"sawtooth",0.12); tone(165,0.18,0.1,"sawtooth",0.12); }
     else if(type==="ring"){ tone(1046,0.4,0,"sine",0.17); tone(2093,0.3,0,"sine",0.05); tone(1046,0.4,0.22,"sine",0.17); tone(2093,0.3,0.22,"sine",0.05); tone(1568,0.55,0.44,"sine",0.14); }
+    else if(type==="chat"){ tone(880,0.07,0,"sine",0.08); tone(1175,0.09,0.06,"sine",0.07); }
     else if(type==="dc"){ tone(390,0.14,0,"sine",0.1); tone(290,0.2,0.12,"sine",0.1); }
     else if(type==="win"){ tone(523,0.12,0,"triangle",0.14); tone(659,0.12,0.12,"triangle",0.14); tone(784,0.12,0.24,"triangle",0.14); tone(1046,0.3,0.36,"triangle",0.16); }
   }catch(e){}
@@ -473,6 +538,7 @@ let voteTimer = null;
 let prevTopId=null, prevDeckCount=null, prevHandIds=new Set();
 let handSortMode="none";
 let lastState=null;
+let seatPos={};
 
 const uid=()=>Math.random().toString(36).slice(2,10);
 const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -492,10 +558,25 @@ function renderCardFace(value){
   if(value==="Wild") return "";
   if(value==="T+2") return "🎯+2";
   if(value==="T+4") return "🎯+4";
-  if(value==="DU") return "DU";
-  if(value==="E+2") return "ALL+2";
-  if(value==="E+4") return "ALL+4";
-  if(value==="SA") return `<b style="white-space:normal;text-align:center;line-height:1.05">SKIP<br>ALL</b>`;
+  if(value==="DU"){
+    return `<svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-label="Draw Until">
+      <rect x="8" y="1.6" width="8" height="9.6" rx="1.8"/>
+      <path d="M6.5 13.6l5.5 4.2 5.5-4.2"/>
+      <path d="M6.5 18l5.5 4.2 5.5-4.2"/>
+    </svg>`;
+  }
+  if(value==="E+2"||value==="E+4"){
+    const person=cx=>`<circle cx="${cx}" cy="9.5" r="2.7"/><path d="M${cx-5.4} 20.5a5.4 5.4 0 0 1 10.8 0z"/>`;
+    return `<svg class="card-icon wide" viewBox="0 0 40 24" fill="currentColor" aria-label="Everyone ${value.slice(1)}">${person(7)}${person(33)}<text x="20" y="16" text-anchor="middle" font-size="12" font-weight="900" font-family="Inter,system-ui,Arial,sans-serif" fill="currentColor">${value.slice(1)}</text></svg>`;
+  }
+  if(value==="SA"){
+    return `<svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-label="Skip All">
+      <g fill="currentColor" stroke="none"><circle cx="8.6" cy="9.6" r="2"/><path d="M5.2 16.4a3.4 3.4 0 0 1 6.8 0z"/><circle cx="15.4" cy="9.6" r="2"/><path d="M12 16.4a3.4 3.4 0 0 1 6.8 0z"/></g>
+      <circle cx="12" cy="12" r="9.5"/>
+      <line x1="5.4" y1="5.4" x2="18.6" y2="18.6" stroke="#202431" stroke-width="5"/>
+      <line x1="5.4" y1="5.4" x2="18.6" y2="18.6"/>
+    </svg>`;
+  }
   if(value==="Reverse"){
     return `<svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="Reverse">
       <path d="M17 3l4 4-4 4"/>
@@ -581,7 +662,7 @@ function stopPingLoop(){
   updatePingBadge();
 }
 
-function show(section){["setup","lobby","game"].forEach(id=>{const el=$(id);if(el)el.classList.toggle("hidden",id!==section)})}
+function show(section){["setup","lobby","game"].forEach(id=>{const el=$(id);if(el)el.classList.toggle("hidden",id!==section)});if(section!=="game"){document.body.classList.remove("my-turn");closeChat();hideTip()}}
 function name(){const el=$("playerName");return ((el&&el.value.trim())||"Player").slice(0,16)}
 function setMessage(text){lastMessage=text;const el=$("message");if(el)el.textContent=text}
 function card(color,value){return {id:uid(),color,value}}
@@ -1007,6 +1088,7 @@ function addConnection(conn){
     if(isHost){
       if(msg.type==="leave"){conn._left=true;dropConn(conn);return}
       if(msg.type==="action")handleHostAction(conn.peer,msg.action);
+      else if(msg.type==="chat")hostChat(conn.peer,msg.text);
     }else handleClientMessage(msg);
   });
   conn.on("close",()=>{
@@ -1154,6 +1236,7 @@ function handleClientMessage(msg){
     show("game");renderState(msg.state);return;
   }
   if(msg.type==="state"){renderState(msg.state);return}
+  if(msg.type==="chat"){receiveChat(msg);return}
   if(msg.type==="ended"){setMessage(msg.reason);badge("ROOM ENDED");return}
 }
 
@@ -1749,6 +1832,7 @@ function renderCircleSeats(s){
   dirLabel.textContent = isCW ? "↻ CLOCKWISE" : "↺ COUNTERCLOCKWISE";
 
   const n = s.players.length;
+  seatPos={};
   const myIdx = Math.max(0, s.players.findIndex(p=>p.id===s.you));
   const rx = 41, ry = 41;
 
@@ -1759,6 +1843,7 @@ function renderCircleSeats(s){
     const x = 50 + rx * Math.cos(rad);
     const y = 50 + ry * Math.sin(rad);
     const isMe = p.id === s.you;
+    seatPos[p.id]={x,y};
     const isActive = s.players[s.turn] && s.players[s.turn].id === p.id && s.active;
     const isDc = Array.isArray(s.disconnectedIds) && s.disconnectedIds.includes(p.id);
     const winIdx = Array.isArray(s.winners) ? s.winners.findIndex(w=>w.id===p.id) : -1;
@@ -1770,6 +1855,7 @@ function renderCircleSeats(s){
     const finBadge = isFin ? `<div class="fin-badge">FINISHED (#${winIdx+1})</div>` : "";
     return `<div class="seat ${isMe?"me":""} ${isActive?"active":""} ${isDc?"disconnected":""} ${isFin?"finished":""}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%"><strong>${escapeHtml(p.name)}${isMe?" (you)":""}</strong><div class="count">${p.count} card${p.count===1?"":"s"}${unoText}</div>${pingTag}${finBadge}${dcBadge}</div>`;
   }).join("");
+  repositionBubbles();
 }
 
 function showTargetPicker(s){
@@ -1844,6 +1930,8 @@ function renderState(s){
   const discardEl=$("discardCard");
   discardEl.className="card "+(top.color==="wild"?"wild":top.color);
   discardEl.innerHTML=`<span>${renderCardFace(top.value)}</span>`;
+  discardEl.dataset.value=top.value;discardEl.dataset.color=top.color;
+  document.body.classList.toggle("my-turn", !!(s.active && (isMyTurn || isSwapMine)));
   if(prevTopId && prevTopId !== top.id){
     triggerAnim(discardEl, "anim-place");
   }
@@ -1941,24 +2029,35 @@ function renderState(s){
 
   const meObj = s.players[me] || {id:s.you, hand:rawMyHand};
   const newHandIds=new Set(myHand.map(c=>c.id));
+  const canAct = !!(isMyTurn && !pendingSwap && !autoDrawing && s.active);
+  const legalAlone = c => canPlaySingle(c, meObj);
+  const isPlayableNow = c => {
+    if(!canAct) return false;
+    if(myDrawn && c.id!==myDrawnId) return false;
+    if(legalAlone(c)) return true;
+    if(multiAllowed && !myDrawn){
+      return rawMyHand.some(o=>o.id!==c.id && o.value===c.value && legalAlone(o) &&
+        ((o.color===c.color && activeRules.allowDuplicates) || (c.color!=="wild" && o.color!=="wild" && activeRules.allowSameNumber)));
+    }
+    return false;
+  };
   const handHtml=myHand.map(c=>{
     const isNew = prevHandIds.size>0 && !prevHandIds.has(c.id);
     const isSel = selectedCardIds.includes(c.id);
-    let canStackThis = true;
-    if(pendingDraw>0){
-      if(!activeRules.stackPlus) canStackThis = false;
-      else if(s.pendingTargetStack) canStackThis = canStackOnTarget(c, meObj, s);
-      else canStackThis = isPlusCard(c.value);
-    }
-    const disabled = !isMyTurn || !!pendingSwap || autoDrawing || !canStackThis || (myDrawn && c.id!==myDrawnId);
-    return `<button class="card hand-card ${c.color==="wild"?"wild":c.color} ${isSel?"selected":""} ${isNew?"anim-draw":""}" type="button" data-card="${c.id}" aria-label="${escapeHtml(c.color)} ${escapeHtml(c.value)}" ${disabled?"disabled":""}><span>${renderCardFace(c.value)}</span></button>`;
+    const state = !canAct ? "idle" : (isPlayableNow(c) ? "playable" : "unplayable");
+    return `<button class="card hand-card ${c.color==="wild"?"wild":c.color} ${state} ${isSel?"selected":""} ${isNew?"anim-draw":""}" type="button" data-card="${c.id}" data-value="${escapeHtml(c.value)}" data-color="${escapeHtml(c.color)}" aria-label="${escapeHtml(c.color)} ${escapeHtml(cardName(c.value))}" ${state==="playable"?"":'aria-disabled="true"'}><span>${renderCardFace(c.value)}</span></button>`;
   }).join("");
   const rebuilt=$("hand").dataset.h!==handHtml;
   if(rebuilt){$("hand").dataset.h=handHtml;$("hand").innerHTML=handHtml}
+  if(tipTarget && !tipTarget.isConnected) hideTip();
   prevHandIds=newHandIds;
 
   if(rebuilt)$("hand").querySelectorAll("[data-card]").forEach(el=>el.addEventListener("click",()=>{
     const c=myHand.find(x=>x.id===el.dataset.card);if(!c)return;
+    if(!el.classList.contains("playable")){
+      if(el.classList.contains("unplayable")){el.classList.remove("shake");void el.offsetWidth;el.classList.add("shake");el.addEventListener("animationend",()=>el.classList.remove("shake"),{once:true})}
+      return;
+    }
     waitingForColor=false;$("colorPicker").classList.add("hidden");const tpk=$("targetPicker");if(tpk)tpk.classList.add("hidden");pendingCardIds=null;pendingTargetColor=null;
     if(!multiAllowed){
       const isTarget = isTargetPlus(c.value);
@@ -2003,6 +2102,215 @@ function renderState(s){
   }
   $("gameLog").textContent=`${s.players.length} players · ${s.deckCount} cards in draw pile · ${s.currentColor.toUpperCase()} is active`;
 }
+
+
+/* ===== Card tooltips (hover on desktop, tap-and-hold on touch) ===== */
+function cardInfo(color,value){
+  const R=(lastState&&lastState.rules)||rules;
+  const col=color==="wild"?"Wild":color.charAt(0).toUpperCase()+color.slice(1);
+  const isWild=color==="wild";
+  let title=isWild?(value==="Wild"?"Wild":`${cardName(value)} (Wild)`):`${col} ${cardName(value)}`;
+  let desc="";
+  if(isNumberCard(value)){
+    desc="Play it on a matching color or the same number.";
+    if(R.zeroSeven&&value==="0") desc+=" 0: every hand rotates one step.";
+    if(R.zeroSeven&&value==="7") desc+=" 7: swap hands with a player of your choice.";
+  }else if(value==="Skip") desc="The next player loses their turn.";
+  else if(value==="Reverse") desc="Reverses the direction of play. With only 2 players it works like a Skip.";
+  else if(value==="+2") desc=R.stackPlus?"The next player draws 2, unless they stack another + card on top.":("The next player draws 2"+(R.skipOnPlus?" and loses their turn.":"."));
+  else if(value==="Wild") desc="Play it on anything, then pick the next color.";
+  else if(value==="+4") desc="Pick the next color; the next player draws 4"+(R.stackPlus?" (or stacks another +).":".")+(R.wildPlus4Anytime?"":" Only playable if you have no card of the current color.");
+  else if(value==="T+2") desc="Choose any player to draw 2."+(isWild?" Also pick the next color.":" Play it on a matching color or number.");
+  else if(value==="T+4") desc="Pick the next color and choose any player to draw 4.";
+  else if(value==="DU") desc="Pick a color. The next player draws until they get that color (or a Wild), then may play it or pass.";
+  else if(value==="E+2") desc="Pick a color. Every other player draws 2 cards right away.";
+  else if(value==="E+4") desc="Pick a color. Every other player draws 4 cards right away.";
+  else if(value==="SA") desc="Pick a color. Everyone else is skipped, so you play again.";
+  return {title,desc};
+}
+let tipTarget=null, tipTimer=null, lastTouchAt=0, suppressClick=false, touchStart=null;
+function showTip(el){
+  const tip=$("cardTip");if(!tip||!el||!el.dataset.value)return;
+  const info=cardInfo(el.dataset.color||"wild",el.dataset.value);
+  tip.querySelector("strong").textContent=info.title;
+  tip.querySelector("span").textContent=info.desc;
+  const em=tip.querySelector("em");
+  if(el.classList.contains("playable")){em.textContent="✓ You can play this now";em.className="ok"}
+  else if(el.classList.contains("unplayable")){em.textContent="✕ Can't be played right now";em.className="no"}
+  else{em.textContent="";em.className=""}
+  tip.classList.remove("hidden");
+  tip.style.left="0px";tip.style.top="0px";
+  const r=el.getBoundingClientRect(), tw=tip.offsetWidth, th=tip.offsetHeight;
+  const left=Math.max(6,Math.min(window.innerWidth-tw-6,r.left+r.width/2-tw/2));
+  let top=r.top-th-18;
+  if(top<6) top=Math.min(window.innerHeight-th-6,r.bottom+12);
+  tip.style.left=left+"px";tip.style.top=top+"px";
+  tipTarget=el;
+}
+function hideTip(){
+  const tip=$("cardTip");if(tip)tip.classList.add("hidden");
+  tipTarget=null;
+}
+function bindTips(container){
+  if(!container)return;
+  container.addEventListener("mouseover",e=>{
+    if(Date.now()-lastTouchAt<800)return;
+    const el=e.target.closest&&e.target.closest("[data-value]");
+    if(el&&container.contains(el)&&el!==tipTarget)showTip(el);
+  });
+  container.addEventListener("mouseout",e=>{
+    const el=e.target.closest&&e.target.closest("[data-value]");
+    if(el&&!el.contains(e.relatedTarget))hideTip();
+  });
+  container.addEventListener("touchstart",e=>{
+    lastTouchAt=Date.now();
+    clearTimeout(tipTimer);
+    const el=e.target.closest&&e.target.closest("[data-value]");
+    if(!el||!container.contains(el))return;
+    const t=e.touches[0];touchStart={x:t.clientX,y:t.clientY};
+    tipTimer=setTimeout(()=>{suppressClick=true;showTip(el);if(navigator.vibrate)try{navigator.vibrate(12)}catch(_){}},380);
+  },{passive:true});
+  container.addEventListener("touchmove",e=>{
+    if(!touchStart)return;
+    const t=e.touches[0];
+    if(Math.abs(t.clientX-touchStart.x)>10||Math.abs(t.clientY-touchStart.y)>10){clearTimeout(tipTimer);hideTip()}
+  },{passive:true});
+  const end=()=>{
+    lastTouchAt=Date.now();clearTimeout(tipTimer);touchStart=null;
+    if(suppressClick){setTimeout(()=>{suppressClick=false},500);setTimeout(hideTip,1500)}
+  };
+  container.addEventListener("touchend",end);
+  container.addEventListener("touchcancel",end);
+  container.addEventListener("click",e=>{if(suppressClick){e.stopPropagation();e.preventDefault();suppressClick=false}},true);
+  container.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest("[data-value]"))e.preventDefault()});
+}
+bindTips($("hand"));
+bindTips($("discardCard"));
+document.addEventListener("touchstart",e=>{if(!e.target.closest||!e.target.closest("[data-value]"))hideTip()},{passive:true});
+window.addEventListener("scroll",hideTip,{passive:true});
+
+/* ===== Chat ===== */
+let chatLog=[], chatUnread=0, lastChatAt={};
+const bubbles=new Map();
+function chatIsOpen(){const p=$("chatPanel");return !!p&&!p.classList.contains("hidden")}
+function updateChatBadge(){
+  const b=$("chatBadge");if(!b)return;
+  b.textContent=chatUnread>9?"9+":String(chatUnread);
+  b.classList.toggle("hidden",chatUnread<=0);
+}
+function openChat(){
+  const p=$("chatPanel");if(!p)return;
+  p.classList.remove("hidden");
+  chatUnread=0;updateChatBadge();
+  const log=$("chatLog");if(log)log.scrollTop=log.scrollHeight;
+  setTimeout(()=>{const i=$("chatInput");if(i)i.focus()},30);
+}
+function closeChat(){
+  const p=$("chatPanel");if(!p)return;
+  p.classList.add("hidden");
+  const i=$("chatInput");if(i)i.blur();
+}
+function resetChat(){
+  chatLog=[];chatUnread=0;lastChatAt={};updateChatBadge();
+  for(const r of bubbles.values()){clearTimeout(r.t);r.el.remove()}
+  bubbles.clear();
+  const log=$("chatLog");if(log)log.innerHTML='<div class="chat-empty">No messages yet. Say hi!</div>';
+}
+function placeBubble(el,id){
+  const pos=seatPos[id],stage=$("tableStage");
+  if(!pos||!stage)return;
+  const W=stage.clientWidth,H=stage.clientHeight;
+  const X=pos.x/100*W,Y=pos.y/100*H;
+  const bw=el.offsetWidth,bh=el.offsetHeight;
+  const gap=window.innerWidth<=560?34:40;
+  const below=pos.y<30;
+  const left=Math.max(4,Math.min(W-bw-4,X-bw/2));
+  el.style.left=left+"px";
+  el.style.top=(below?Y+gap:Y-gap-bh)+"px";
+  el.style.setProperty("--tail",Math.max(14,Math.min(bw-14,X-left))+"px");
+  el.classList.toggle("below",below);
+}
+function repositionBubbles(){for(const [id,r] of bubbles)placeBubble(r.el,id)}
+window.addEventListener("resize",repositionBubbles);
+function showBubble(id,text,mine){
+  const layer=$("bubbleLayer");
+  if(!layer||!seatPos[id])return;
+  const old=bubbles.get(id);
+  if(old){clearTimeout(old.t);old.el.remove()}
+  const el=document.createElement("div");
+  el.className="chat-bubble"+(mine?" mine":"");
+  el.textContent=text;
+  layer.appendChild(el);
+  placeBubble(el,id);
+  const rec={el,t:setTimeout(()=>{
+    el.classList.add("out");
+    setTimeout(()=>{el.remove();if(bubbles.get(id)===rec)bubbles.delete(id)},350);
+  },Math.min(10000,3500+text.length*70))};
+  bubbles.set(id,rec);
+}
+function receiveChat(m){
+  if(!m||typeof m.text!=="string")return;
+  const mine=m.id===myPlayerId;
+  chatLog.push(m);if(chatLog.length>100)chatLog.shift();
+  const log=$("chatLog");
+  if(log){
+    const empty=log.querySelector(".chat-empty");if(empty)empty.remove();
+    const d=document.createElement("div");
+    d.className="chat-msg"+(mine?" mine":"");
+    const b=document.createElement("b");b.textContent=mine?"You":String(m.name||"Player");
+    const t=document.createElement("span");t.textContent=m.text;
+    d.appendChild(b);d.appendChild(t);log.appendChild(d);
+    while(log.children.length>100)log.removeChild(log.firstChild);
+    log.scrollTop=log.scrollHeight;
+  }
+  showBubble(m.id,m.text,mine);
+  if(!chatIsOpen()&&!mine){chatUnread++;updateChatBadge();playSfx("chat")}
+}
+function hostChat(id,text){
+  if(!isHost||!roomStarted)return;
+  const p=players.find(x=>x.id===id);if(!p)return;
+  text=String(text||"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,200);
+  if(!text)return;
+  const now=Date.now();
+  if(now-(lastChatAt[id]||0)<350)return;
+  lastChatAt[id]=now;
+  const m={type:"chat",id:p.id,name:p.name,text,t:now};
+  for(const c of connections.values())send(c,m);
+  receiveChat(m);
+}
+function sendChat(text){
+  text=String(text||"").trim().slice(0,200);
+  if(!text)return;
+  if(isHost)hostChat(myPlayerId,text);
+  else{const c=connections.get(hostId);send(c,{type:"chat",text})}
+}
+$("chatBtn").addEventListener("click",()=>{chatIsOpen()?closeChat():openChat()});
+$("chatClose").addEventListener("click",closeChat);
+$("chatSend").addEventListener("click",()=>{
+  const i=$("chatInput");if(!i)return;
+  const v=i.value.trim();
+  if(v){sendChat(v);i.value=""}
+  i.focus();
+});
+window.addEventListener("keydown",e=>{
+  const g=$("game");
+  if(!g||g.classList.contains("hidden")||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
+  const open=chatIsOpen();
+  if(e.key==="Escape"&&open){closeChat();return}
+  if(e.key!=="Enter")return;
+  const t=e.target,tag=t&&t.tagName;
+  if(t&&t.id==="chatInput"){
+    e.preventDefault();
+    const v=t.value.trim();
+    if(v){sendChat(v);t.value=""}else closeChat();
+    return;
+  }
+  if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT")return;
+  if(open&&$("chatPanel").contains(t))return;
+  e.preventDefault();
+  if(t&&t.blur)t.blur();
+  openChat();
+});
 
 // Rules tab switching
 document.querySelectorAll("[data-rules-tab]").forEach(btn=>{
@@ -2119,7 +2427,7 @@ function leave(){
   isHost=false;myId=null;hostId=null;myPlayerId=null;connections.clear();players=[];game=null;
   roomStarted=false;hasDrawn=false;drawnCardId=null;waitingForColor=false;selectedCardIds=[];pendingCardIds=null;pendingTargetColor=null;
   prevTopId=null;prevDeckCount=null;prevHandIds=new Set();lastState=null;
-  badge("OFFLINE");status("You left the room.");show("setup");
+  resetChat();badge("OFFLINE");status("You left the room.");show("setup");
 }
 $("leaveLobbyBtn").addEventListener("click",leave);
 $("leaveGameBtn").addEventListener("click",leave);
