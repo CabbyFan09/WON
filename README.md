@@ -1,7 +1,7 @@
-# WON
+# WON - Web-Based UNO with much customization!
 
-A browser-based multiplayer card game with private rooms, customizable
-rules, optional AI-controlled bots, and in-game chat.
+A browser-based multiplayer card game with private rooms, optional AI-controlled bots, and in-game chat, and many customizable
+rules based on house rules in real life, and many UNO variants.
 
 ------------------------------------------------------------------------
 
