@@ -278,6 +278,8 @@ body.spectating:not(.pov) #game .hand-header,body.spectating:not(.pov) #hand,bod
 .random-wheel-label.active{color:#172033;background:#ffe27a;border-color:#fff;box-shadow:0 0 0 3px #ffe27a55,0 0 22px #ffe27a;z-index:3;text-shadow:none}
 .random-wheel-pointer{position:absolute;z-index:2;top:-8px;left:50%;transform:translateX(-50%);font-size:26px;color:#ffe27a;text-shadow:0 2px 5px #000}
 .random-wheel-overlay>strong{font-size:14px;text-shadow:0 2px 5px #000}
+.random-table-target{position:relative;z-index:9;width:max-content;max-width:100%;margin:8px auto 0;padding:8px 13px;border:1px solid #ffe27a;border-radius:999px;background:#172033f2;color:#ffe27a;font-size:11px;font-weight:950;letter-spacing:.35px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 0 18px #ffe27a55;pointer-events:none}
+.random-table-target.hidden{display:none}
 @media(max-width:850px){.event-log-panel{top:auto;right:8px;bottom:76px;width:min(320px,calc(100vw - 16px));min-width:0;height:min(38vh,280px)}.event-log-panel.collapsed{width:42px;height:42px}.event-log-panel:not(.collapsed) .event-log-head{min-height:42px}}
 @media(max-width:560px){
   header{gap:8px}main{padding-left:8px;padding-right:8px}.panel{padding:12px}
@@ -300,7 +302,7 @@ body.spectating:not(.pov) #game .hand-header,body.spectating:not(.pov) #hand,bod
 <body>
 <!-- VERSION: For each new change, increment the 3rd version number by 1 (for example, 2.1.1 -> 2.1.2). -->
 <!-- MAJOR CHANGE: For major feature additions or substantial UI updates, increment the 2nd version number by 1 and reset the 3rd number to 0 (for example, 2.0.24 -> 2.1.0). -->
-<div id="ver" style="position:fixed;right:6px;bottom:calc(2px + env(safe-area-inset-bottom,0px));z-index:30;font:600 10px system-ui;opacity:.55;pointer-events:none">v2.2.2</div>
+<div id="ver" style="position:fixed;right:6px;bottom:calc(2px + env(safe-area-inset-bottom,0px));z-index:30;font:600 10px system-ui;opacity:.55;pointer-events:none">v2.2.3</div>
 <div id="turnLight" aria-hidden="true"></div>
 <header>
   <div class="logo">WON</div>
@@ -504,6 +506,7 @@ body.spectating:not(.pov) #game .hand-header,body.spectating:not(.pov) #hand,bod
   </div>
   <div class="rule-tags" id="activeRuleTags"></div>
   <div id="turnOrderDisplay" class="turn-order hidden" aria-live="polite"></div>
+  <div class="random-table-target hidden" id="randomTableTarget" aria-live="polite"></div>
 
   <div class="table-stage" id="tableStage">
     <svg class="direction-svg" id="directionSvg" viewBox="0 0 400 400" aria-hidden="true">
@@ -633,7 +636,10 @@ let pendingCardIds=null;
 let pendingTargetColor=null;
 let autoDrawInterval=null;
 const RANDOM_SWAP_ANIM_MS=2000;
+/* Give every client time to show the final, authoritative target before the host resolves the swap. */
+const RANDOM_SWAP_SETTLE_MS=650;
 let randomSwapTimer=null, randomWheelInterval=null, lastWheelKey=null;
+let randomAnimationKey=null, randomAnimationStart=0;
 let randomWheelSoundTimer=null, randomWheelSoundKey=null;
 /* Uniform target selection: cryptographic randomness with rejection sampling avoids modulo bias. */
 function randomIndex(length){
@@ -1872,7 +1878,7 @@ function startGame(){
   if(!isHost||players.filter(p=>!p.disconnected).length<2||roomStarted)return;
   stopAutoDraw();
   if(randomSwapTimer)clearTimeout(randomSwapTimer);randomSwapTimer=null;
-  if(randomWheelInterval)clearInterval(randomWheelInterval);randomWheelInterval=null;lastWheelKey=null;stopRandomWheelSound();
+  if(randomWheelInterval)clearInterval(randomWheelInterval);randomWheelInterval=null;lastWheelKey=null;randomAnimationKey=null;stopRandomWheelSound();
   readBotOptions();
   stopBotTimers();
   rules=readRulesFromUI();
@@ -2240,6 +2246,37 @@ function reshuffleCurrentHands(){
   return pool.length;
 }
 function eligibleSwapTargets(actor){return players.filter(pl=>pl.id!==actor.id&&!isFinished(pl.id)&&!pl.disconnected)}
+function scheduleRandomSwapResolution(pending){
+  if(!isHost||!pending?.random)return;
+  if(randomSwapTimer)clearTimeout(randomSwapTimer);
+  const startedAt=pending.startedAt;
+  randomSwapTimer=setTimeout(()=>{
+    const live=game?.pendingSwap;
+    if(!live?.random||live.startedAt!==startedAt)return;
+    const actor=players.find(pl=>pl.id===live.playerId);
+    const stillEligible=eligibleSwapTargets(actor||{id:live.playerId}).find(pl=>pl.id===live.randomTargetId);
+    if(!stillEligible){
+      const candidates=eligibleSwapTargets(actor||{id:live.playerId});
+      if(!candidates.length){
+        game.pendingSwap=null;randomSwapTimer=null;
+        if(actor&&recordWinnerIfEmpty(actor)&&checkEndCondition())return;
+        nextTurn(live.skipCount||0);
+        game.lastMsg=`${actor?.name||"The player"} had no eligible player left to swap with. ${current().name}'s turn.`;
+        broadcastState();return;
+      }
+      /* The chosen target left or became ineligible. Publish the replacement and restart
+         the reveal so the table highlight and the actual swap can never disagree. */
+      live.randomTargetId=candidates[randomIndex(candidates.length)].id;
+      live.startedAt=Date.now();
+      game.lastMsg=`${actor?.name||"A player"}'s selected target became unavailable. Choosing another player...`;
+      broadcastState();
+      scheduleRandomSwapResolution(live);
+      return;
+    }
+    randomSwapTimer=null;
+    resolvePendingSwap(live.randomTargetId);
+  },RANDOM_SWAP_ANIM_MS+RANDOM_SWAP_SETTLE_MS);
+}
 function resolvePendingSwap(targetId){
   if(!game?.pendingSwap)return false;
   const pending=game.pendingSwap;
@@ -2247,7 +2284,15 @@ function resolvePendingSwap(targetId){
   let target=players.find(pl=>pl.id===targetId&&pl.id!==pending.playerId&&!isFinished(pl.id)&&!pl.disconnected);
   if(!target&&pending.random){
     const candidates=eligibleSwapTargets(actor||{id:pending.playerId});
-    target=candidates.length?candidates[randomIndex(candidates.length)]:null;
+    if(!candidates.length)return false;
+    /* Never silently swap with a fallback the clients did not highlight. */
+    pending.randomTargetId=candidates[randomIndex(candidates.length)].id;
+    pending.startedAt=Date.now();
+    if(randomSwapTimer)clearTimeout(randomSwapTimer);
+    game.lastMsg=`${actor?.name||"A player"}'s selected target became unavailable. Choosing another player...`;
+    broadcastState();
+    scheduleRandomSwapResolution(pending);
+    return false;
   }
   if(!actor||!target)return false;
   if(randomSwapTimer)clearTimeout(randomSwapTimer);randomSwapTimer=null;
@@ -2356,14 +2401,7 @@ function executePlay(p, rawCards, chosenColor, targetId){
     game.pendingSwap=pending;
     if(bailout)addGameLog(`${p.name} used a position swap to redirect the pending + chain.`);
     game.lastMsg=random?`${p.name} played ${pending.cardLabel}! The wheel is choosing someone to swap ${kind==="hand"?"hands":"positions"} with...`:`${p.name} played ${pending.cardLabel}! Choose someone to swap ${kind==="hand"?"hands":"positions"} with.`;
-    if(random){
-      if(randomSwapTimer)clearTimeout(randomSwapTimer);
-      const wheelStartedAt=pending.startedAt;
-      randomSwapTimer=setTimeout(()=>{
-        const activeSwap=game?.pendingSwap;
-        if(activeSwap?.random&&activeSwap.startedAt===wheelStartedAt)resolvePendingSwap(activeSwap.randomTargetId);
-      },RANDOM_SWAP_ANIM_MS);
-    }
+    if(random)scheduleRandomSwapResolution(pending);
     broadcastState();return;
   }
   if(lastCard.value==="RESH"){
@@ -2714,7 +2752,7 @@ function resolveVoteKick(){
 
 function finishGame(text){
   stopAutoDraw();
-  if(randomSwapTimer)clearTimeout(randomSwapTimer);randomSwapTimer=null;lastWheelKey=null;stopRandomWheelSound();
+  if(randomSwapTimer)clearTimeout(randomSwapTimer);randomSwapTimer=null;lastWheelKey=null;randomAnimationKey=null;stopRandomWheelSound();
   if(botUnoCatchTimer)clearTimeout(botUnoCatchTimer);
   botUnoCatchTimer=null;
   game.pendingTargetReturnId=null;game.pendingTargetOriginId=null;
@@ -2726,7 +2764,7 @@ function finishGame(text){
 }
 function endHostGame(reason){
   stopAutoDraw();
-  if(randomSwapTimer)clearTimeout(randomSwapTimer);randomSwapTimer=null;lastWheelKey=null;stopRandomWheelSound();
+  if(randomSwapTimer)clearTimeout(randomSwapTimer);randomSwapTimer=null;lastWheelKey=null;randomAnimationKey=null;stopRandomWheelSound();
   if(isHost){for(const c of connections.values())send(c,{type:"ended",reason});}
   setMessage(reason);game=null;roomStarted=false;badge("ROOM ENDED");
 }
@@ -2852,7 +2890,7 @@ function syncRandomWheelSound(pending){
   tick();
 }
 function renderRandomWheel(s,pending){
-  const overlay=$("randomWheelOverlay"),wheel=$("randomWheel"),rotor=$("randomWheelRotor"),labelLayer=$("randomWheelLabels");
+  const overlay=$("randomWheelOverlay"),wheel=$("randomWheel"),rotor=$("randomWheelRotor"),labelLayer=$("randomWheelLabels"),tableTarget=$("randomTableTarget");
   if(!overlay||!wheel||!rotor||!labelLayer)return;
   /* Audio is synchronized to the random-swap state, not to popup/table display mode. */
   syncRandomWheelSound(pending);
@@ -2861,18 +2899,30 @@ function renderRandomWheel(s,pending){
   overlay.classList.toggle("hidden",tableMode||!pending?.random||!s.active);
   if(!pending?.random||!s.active){
     if(randomWheelInterval)clearInterval(randomWheelInterval);
-    randomWheelInterval=null;lastWheelKey=null;return;
+    randomWheelInterval=null;lastWheelKey=null;randomAnimationKey=null;
+    if(tableTarget){tableTarget.classList.add("hidden");tableTarget.textContent=""}
+    return;
   }
   const actor=s.players.find(x=>x.id===pending.playerId);
   const others=s.players.filter(x=>x.id!==pending.playerId&&!(s.winners||[]).some(w=>w.id===x.id)&&!(s.disconnectedIds||[]).includes(x.id));
-  if(!others.length){if(randomWheelInterval)clearInterval(randomWheelInterval);randomWheelInterval=null;return}
+  const targetPlayer=s.players.find(x=>x.id===pending.wheelTargetId&&x.id!==pending.playerId&&!(s.winners||[]).some(w=>w.id===x.id)&&!(s.disconnectedIds||[]).includes(x.id));
+  if(!others.length||!targetPlayer){
+    if(randomWheelInterval)clearInterval(randomWheelInterval);
+    randomWheelInterval=null;
+    if(tableTarget){tableTarget.textContent="SELECTING AN ELIGIBLE PLAYER…";tableTarget.classList.toggle("hidden",!tableMode)}
+    return;
+  }
+  const targetIndex=others.findIndex(x=>x.id===targetPlayer.id);
+  if(targetIndex<0)return;
   const key=`${pending.startedAt}|${pending.playerId}|${pending.wheelTargetId}|${others.map(x=>x.id).join(",")}`;
-  const targetIndex=Math.max(0,others.findIndex(x=>x.id===pending.wheelTargetId));
   const steps=Math.max(16,Math.min(36,others.length*6));
   const slice=360/others.length;
   if(key!==lastWheelKey){
     if(randomWheelInterval)clearInterval(randomWheelInterval);
     randomWheelInterval=null;
+    randomAnimationKey=key;
+    /* Use a local monotonic clock. Host and guest wall clocks may be out of sync. */
+    randomAnimationStart=performance.now();
     const radius=Math.round((wheel.clientWidth||250)*(others.length>=6?.42:.37));
     const labelMax=Math.max(44,Math.min(100,Math.floor((2*Math.PI*radius/others.length)*.78)));
     const labelMin=Math.min(64,labelMax);
@@ -2883,13 +2933,13 @@ function renderRandomWheel(s,pending){
     lastWheelKey=key;
   }
   const updateHighlight=()=>{
-    const elapsed=Math.max(0,Date.now()-(pending.startedAt||Date.now()));
+    const elapsed=Math.max(0,performance.now()-randomAnimationStart);
     const progress=Math.min(1,elapsed/RANDOM_SWAP_ANIM_MS);
     const eased=1-Math.pow(1-progress,3.2);
     const totalRotation=-(360*5+targetIndex*slice);
     const rotation=totalRotation*eased;
     rotor.style.transform=`rotate(${rotation}deg)`;
-    /* Labels travel around the spinning wheel, but their text remains upright. */
+    /* Labels orbit with the wheel but remain upright. */
     const wheelSize=wheel.clientWidth||250,center=wheelSize/2;
     const radius=Math.round(wheelSize*(others.length>=6?.42:.37));
     labelLayer.querySelectorAll("[data-wheel-player]").forEach(label=>{
@@ -2898,14 +2948,29 @@ function renderRandomWheel(s,pending){
       label.style.left=`${center+Math.cos(radians)*radius}px`;
       label.style.top=`${center+Math.sin(radians)*radius}px`;
     });
-    /* In table mode the yellow indicator cycles around actual seats and lands on the independently chosen target. */
+    /* During the final 28%, lock the table indicator to the exact authoritative target ID.
+       This prevents the last visible seat from differing from the player actually swapped. */
     if(tableMode){
-      const step=Math.min(steps-1,Math.floor(eased*steps));
-      const index=progress>=1?targetIndex:(step%others.length);
-      const activeId=others[index]?.id;
-      const seat=document.querySelector(`[data-seat="${CSS.escape(activeId||"")}"]`);
+      const revealAt=.72;
+      let activeId;
+      if(progress>=revealAt)activeId=targetPlayer.id;
+      else{
+        const cycleProgress=progress/revealAt;
+        const step=Math.floor(cycleProgress*steps);
+        activeId=others[step%others.length]?.id||null;
+      }
+      const seat=[...document.querySelectorAll(".seat[data-seat]")].find(el=>el.dataset.seat===activeId);
       if(seat)seat.classList.add("random-swap-highlight");
-    }
+      if(tableTarget){
+        if(progress>=revealAt){
+          tableTarget.textContent=`SWAPPING WITH ${targetPlayer.name.toUpperCase()}`;
+          tableTarget.classList.remove("hidden");
+        }else{
+          tableTarget.textContent="RANDOMLY SELECTING A PLAYER…";
+          tableTarget.classList.remove("hidden");
+        }
+      }
+    }else if(tableTarget){tableTarget.classList.add("hidden")}
   };
   updateHighlight();
   if(!randomWheelInterval)randomWheelInterval=setInterval(()=>{
@@ -3696,7 +3761,7 @@ function leave(){
   if(lateDestroy)setTimeout(()=>{try{lateDestroy.destroy()}catch(e){}},300);
   isHost=false;hostSpectating=false;spectatorName="";myId=null;hostId=null;myPlayerId=null;connections.clear();players=[];game=null;
   roomStarted=false;hasDrawn=false;drawnCardId=null;waitingForColor=false;selectedCardIds=[];pendingCardIds=null;pendingTargetColor=null;
-  if(randomSwapTimer)clearTimeout(randomSwapTimer);randomSwapTimer=null;lastWheelKey=null;stopRandomWheelSound();
+  if(randomSwapTimer)clearTimeout(randomSwapTimer);randomSwapTimer=null;lastWheelKey=null;randomAnimationKey=null;stopRandomWheelSound();
   $("eventLogPanel")?.classList.add("collapsed");
   prevTopId=null;prevDeckCount=null;prevHandIds=new Set();lastState=null;povId=null;
   resetChat();badge("OFFLINE");status("You left the room.");show("setup");
