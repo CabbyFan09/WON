@@ -233,13 +233,16 @@ body:not(.noanim) .hand-card.anim-draw{animation:flashDraw .5s cubic-bezier(.22,
 .drow .card,#aPrev .card{width:38px;height:54px;font-size:14px;flex:0 0 auto;border-width:2px;border-radius:8px}
 .drow .card svg.card-icon,#aPrev svg.card-icon{width:20px;height:20px}
 .drow .info,#aPrev div:last-child{flex:1;font-size:12px;color:var(--muted)}.info b{display:block;color:var(--text)}
+#deckPanel{width:min(880px,96vw);top:4vh;max-height:92vh}
+#deckPanel .drow{flex-wrap:wrap}#deckPanel .drow .info{min-width:180px}
+.hand-card{position:relative}.hand-card .qty{position:absolute;right:-4px;bottom:-4px;background:#111621;color:#fff;border:1px solid #fff;border-radius:99px;padding:2px 6px;font:800 11px system-ui}
 #aPrev{display:flex;gap:8px;align-items:center;margin:8px 0}
 .add{display:flex;gap:6px;flex-wrap:wrap}.add>*{flex:1;width:auto;min-width:80px;padding:8px}
 </style>
 </head>
 <body>
 <!-- VERSION: any AI or person editing this file MUST increment the version number below with every change (2.0.9 -> 2.0.10 and so on). -->
-<div id="ver" style="position:fixed;right:6px;bottom:calc(2px + env(safe-area-inset-bottom,0px));z-index:30;font:600 10px system-ui;opacity:.55;pointer-events:none">v2.0.14</div>
+<div id="ver" style="position:fixed;right:6px;bottom:calc(2px + env(safe-area-inset-bottom,0px));z-index:30;font:600 10px system-ui;opacity:.55;pointer-events:none">v2.0.21</div>
 <div id="turnLight" aria-hidden="true"></div>
 <header>
   <div class="logo">WON</div>
@@ -496,7 +499,7 @@ body:not(.noanim) .hand-card.anim-draw{animation:flashDraw .5s cubic-bezier(.22,
 </section>
 </main>
 
-<div id="setPanel" class="panel modal hidden"><h2>Your settings</h2><label><input type="checkbox" id="optSfx"> Sound effects</label><label><input type="checkbox" id="optAnim"> Card animations</label><label>UNO Flip hand shows<select id="optView"><option value="front">Front side only</option><option value="back">Back side only</option><option value="both">Both sides</option></select></label><label>Flip view buttons<select id="optBar"><option value="above">Above sort buttons</option><option value="below">Below sort buttons</option><option value="hide">Hidden</option></select></label><button id="setClose">Done</button></div>
+<div id="setPanel" class="panel modal hidden"><h2>Your settings</h2><label><input type="checkbox" id="optSfx"> Sound effects</label><label><input type="checkbox" id="optAnim"> Card animations</label><label><input type="checkbox" id="optStack"> Stack duplicate cards</label><label>Stack when your hand has at least <input type="number" id="optStackAt" min="2" max="10000" style="width:90px"> cards</label><label>UNO Flip hand shows<select id="optView"><option value="front">Front side only</option><option value="back">Back side only</option><option value="both">Both sides</option></select></label><label>Flip view buttons<select id="optBar"><option value="above">Above sort buttons</option><option value="below">Below sort buttons</option><option value="hide">Hidden</option></select></label><button id="setClose">Done</button></div>
 <div id="deckPanel" class="panel modal hidden"><button type="button" class="secondary small" id="dX" aria-label="Close" style="position:sticky;top:0;float:right;z-index:3">✕</button><h2>Deck editor <small id="dTotal"></small></h2>
 <div class="row"><select id="dPreset"></select><button class="small" id="dLoad">Load</button><button class="small danger" id="dDel">Delete</button></div>
 <div class="row" style="margin-top:6px"><button class="small" id="dSave">Save preset</button><button class="small" id="dRen">Rename</button><button class="small" id="dExp">Export</button><button class="small" id="dImp">Import</button><input type="file" id="dFile" accept=".json" class="hidden"></div>
@@ -825,7 +828,7 @@ function makeDeck(r = rules){
     const pair={red:"pink",blue:"teal",green:"orange",yellow:"purple",wild:"wild"};
     return shuffle(d.concat(x.map(c=>({...c,alt:{color:pair[c.color],value:c.value}}))));
   }
-  if(r.deck)return shuffle(r.deck.flatMap(([c,v,n,f])=>Array.from({length:n},()=>({...card(c,v),stack:f||""}))));
+  if(r.deck)return shuffle(r.deck.flatMap(([c,v,n,f,g])=>Array.from({length:n},()=>({...card(c,v),stack:f||"",gone:g==="x"}))));
   let d=[];
   for(const c of COLORS){
     d.push(card(c,"0"));
@@ -939,7 +942,23 @@ function renderRuleTags(r){
   el.innerHTML = tags.map(t=>`<span class="rule-tag">${escapeHtml(t)}</span>`).join("");
 }
 
-function send(conn,msg){try{if(conn&&conn.open)conn.send(msg)}catch(e){console.warn(e)}}
+/* Big hands travel as unique faces + one index per card, instead of one full object per card. */
+function packHand(h){
+  if(!h||h.length<200)return h;
+  const f=[],seen=new Map(),ids=[],x=[];
+  for(const c of h){
+    const {id,...face}=c,k=JSON.stringify(face);
+    let n=seen.get(k);if(n===undefined){n=f.push(face)-1;seen.set(k,n)}
+    ids.push(id);x.push(n);
+  }
+  return {f,x,i:ids.join(",")};
+}
+function unpackHand(h){
+  if(!h||Array.isArray(h))return h;
+  return h.i.split(",").map((id,n)=>({...h.f[h.x[n]],id}));
+}
+const mapHands=(s,fn)=>({...s,players:s.players.map(p=>({...p,hand:fn(p.hand)}))});
+function send(conn,msg){try{if(conn&&conn.open)conn.send(msg.state?{...msg,state:mapHands(msg.state,packHand)}:msg)}catch(e){console.warn(e)}}
 function sendHost(msg){if(isHost){handleHostAction(myPlayerId,msg)}else{const c=connections.get(hostId);send(c,{type:"action",action:msg})}}
 function broadcastLobby(){
   const data={type:"lobby",room:myId,rules,players:players.map(p=>({id:p.id,name:p.name,bot:!!p.bot,difficulty:p.difficulty||null,host:p.id===myPlayerId,disconnected:!!p.disconnected,ping:p.id===myPlayerId?0:(playerPings[p.id]??null)})),started:roomStarted};
@@ -1368,6 +1387,7 @@ async function joinRoom(overrideCode){
   status("Connected. Waiting for room details...");
 }
 function handleClientMessage(msg){
+  if(msg.state)msg={...msg,state:mapHands(msg.state,unpackHand)};
   if(msg.type==="reject"){const r=msg.reason;leftOnPurpose=true;leave();status(r);return}
   if(msg.type==="hostleft"){leftOnPurpose=true;setMessage("Host left. The room has ended.");badge("HOST LEFT");stopPingLoop();return}
   if(msg.type==="welcome"){hostId=msg.host;myPlayerId=msg.playerId;badge("CONNECTED");updatePingBadge();return}
@@ -1597,10 +1617,18 @@ function botChooseColor(hand){
 function botBatch(p,c){
   const R=game.rules;
   if(p.difficulty==="easy"&&Math.random()<0.5)return [c];
+  if(["Skip","Reverse","RS"].includes(c.value)&&p.hand.length<=10&&players.filter(x=>!isFinished(x.id)).length===2)return [c];
   const mates=p.hand.filter(o=>o.id!==c.id&&o.value===c.value);
   const sameColor=R.allowDuplicates?mates.filter(o=>o.color===c.color):[];
   const sameNumber=R.allowSameNumber&&c.color!=="wild"?mates.filter(o=>o.color!=="wild"):[];
   let batch=[c,...(sameNumber.length>sameColor.length?sameNumber:sameColor)];
+  /* 3+ players: N-1, 2N-1, ... skips land the turn back on the bot; play the most that does. */
+  const active=players.filter(x=>!isFinished(x.id)).length;
+  if((c.value==="Skip"||c.value==="RS")&&active>2&&batch.length<p.hand.length){
+    const k=batch.length-(batch.length+1)%active;
+    if(k>0)batch=batch.slice(0,k);
+    if(k>0&&canPlayBatch(batch,p))return batch;
+  }
   const left=p.hand.length-batch.length;
   if(left>0){
     if(c.color==="wild"&&left>1&&!isPlusCard(c.value))return [c]; /* save spare wilds */
@@ -1609,7 +1637,8 @@ function botBatch(p,c){
   }
   /* end on the color the bot holds most of afterwards */
   const ids=new Set(batch.map(x=>x.id)),rest=p.hand.filter(x=>!ids.has(x.id));
-  const n=x=>rest.filter(y=>y.color===x.color).length;
+  const tally={};for(const y of rest)tally[y.color]=(tally[y.color]||0)+1;
+  const n=x=>tally[x.color]||0;
   batch=[c,...batch.slice(1).sort((a,b)=>n(a)-n(b))];
   return canPlayBatch(batch,p)?batch:[c];
 }
@@ -1634,7 +1663,7 @@ function botTurn(){
     return;
   }
   const hand=p.hand.slice();
-  const legal=hand.filter(c=>canPlaySingle(c,p));
+  const legal=[...new Map(hand.filter(c=>canPlaySingle(c,p)).map(c=>[c.color+"|"+c.value+"|"+(c.stack||""),c])).values()];
   const difficulty=p.difficulty||"normal";
   let chosen=null, target=null;
   if(legal.length){
@@ -1648,10 +1677,12 @@ function botTurn(){
       if(threat&&threat.hand.length<=2&&difficulty!=="easy"&&(c.value==="Skip"||c.value==="Reverse"||c.value==="RS"||isPlusCard(c.value)))score+=10;
       if(difficulty==="easy")score+=Math.random()*5;
       if(difficulty==="normal")score+=Math.random()*2;
-      if(difficulty!=="easy"){const k=botBatch(p,c).length;score+=(k-1)*2.5+(k===p.hand.length?100:0)}
+      if(difficulty!=="easy"){const k=botBatch(p,c).length;score+=(k-1)*2.5+(k===p.hand.length?100:0);
+        const active=players.filter(x=>!isFinished(x.id)).length;
+        if((c.value==="Skip"||c.value==="RS")&&active>2&&(k+1)%active===0)score+=8}
       return score;
     };
-    chosen=legal.slice().sort((a,b)=>rank(b)-rank(a))[0];
+    chosen=legal.map(c=>[rank(c),c]).sort((a,b)=>b[0]-a[0])[0][1];
     if(isTargetPlus(chosen.value)||chosen.value==="T+2"||chosen.value==="T+4")target=threat?.id||null;
     const color=chosen.color==="wild"?botChooseColor(hand):undefined;
     const batch=botBatch(p,chosen);
@@ -1797,7 +1828,7 @@ function publicState(){
   return {
     left:turnEnds?turnEnds-Date.now():0, dark:!!game.dark, peek:game.deck.at(-1)?.alt||null,
     players:players.map(p=>({id:p.id,name:p.name,count:p.hand.length,hand:p.hand,ping:p.id===myPlayerId?0:(playerPings[p.id]??null)})),
-    discard:game.discard,top:game.discard.at(-1),currentColor:game.currentColor,
+    discard:game.discard.slice(-1),top:game.discard.at(-1),currentColor:game.currentColor,
     turn:game.turn,direction:game.direction,active:game.active,
     deckCount:game.deck.length,uno:game.uno,
     pendingDraw:game.pendingDraw||0,
@@ -1977,15 +2008,15 @@ function freshDeck(){
   const d=makeDeck(game.rules);
   if(game.dark)d.forEach(flipCard);
   setSide(!!game.dark);
-  return d;
+  return d.filter(c=>!c.gone);
 }
 /* Returns null only when nothing can be drawn ("pass" rule). */
 function drawOne(){
   if(!game.deck.length){
     const mode=game.rules.emptyDeck||"reshuffle";
     if(mode==="pass")return null;
-    if(mode==="reshuffle"&&game.discard.length>1){const top=game.discard.pop();game.deck=shuffle(game.discard);game.discard=[top]}
-    else game.deck=freshDeck(); /* infinite, or every card is in someone's hand */
+    if(mode==="reshuffle"&&game.discard.length>1){const top=game.discard.pop();game.deck=shuffle(game.discard.filter(c=>!c.gone));game.discard=[top]}
+    if(!game.deck.length)game.deck=freshDeck(); /* infinite, or every card is in someone's hand */
   }
   return game.deck.pop()||null;
 }
@@ -2110,6 +2141,10 @@ function executePlay(p, rawCards, chosenColor, targetId){
     reverseNote = count % 2 === 1
       ? " (direction reversed; next player skipped)"
       : " (next players skipped; direction unchanged)";
+  }
+  if((lastCard.value==="Skip"||lastCard.value==="RS")&&players.filter(x=>!isFinished(x.id)).length===2){
+    skip = 1;
+    if(lastCard.value==="Skip"&&count>1) reverseNote = " (extra turn)";
   }
   let everyoneNote = "", skipAllNote = "";
   if(isEveryoneCard(lastCard.value)){
@@ -2356,7 +2391,7 @@ function handleHostAction(id,a){
     const ids = Array.isArray(a.cardIds) ? a.cardIds : (a.cardId ? [a.cardId] : []);
     if(!ids.length)return;
     const uniqueIds=[...new Set(ids)];
-    const rawCards=uniqueIds.map(cid=>p.hand.find(x=>x.id===cid)).filter(Boolean);
+    const rawCards=cardsById(p.hand,uniqueIds);
     if(rawCards.length!==uniqueIds.length)return;
     if(hasDrawn && !(rawCards.length===1 && rawCards[0].id===drawnCardId))return;
     if(!canPlayBatch(rawCards, p))return;
@@ -2441,6 +2476,27 @@ function triggerAnim(el, cls){
   el.classList.add(cls);
 }
 
+const stackAt=()=>Math.max(2,parseInt(prefs.stackAt,10)||100);
+const stackKey=c=>[c.color,c.value,c.stack||"",c.gone?"x":"",c.alt?c.alt.color+c.alt.value:""].join("|");
+const cardsById=(hand,ids)=>{const m=new Map(hand.map(c=>[c.id,c]));return ids.map(id=>m.get(id)).filter(Boolean)};
+const HAND_PAGE=300;
+let handPage=0,seenDrawnId=null;
+function renderPager(pages,total,nextPlayable){
+  let bar=$("handPager");
+  if(!bar){
+    bar=document.createElement("div");bar.id="handPager";bar.className="controls";
+    bar.innerHTML='<button type="button" class="secondary small">‹ Prev</button><span class="pill"></span><button type="button" class="secondary small">Next ›</button><button type="button" class="small">Next playable</button>';
+    $("hand").before(bar);
+  }
+  bar.classList.toggle("hidden",pages<2);
+  if(pages<2)return;
+  const [prevBtn,nextBtn,playBtn]=bar.querySelectorAll("button");
+  bar.querySelector("span").textContent=`Page ${handPage+1} of ${pages} (${total} cards or stacks)`;
+  const go=d=>{handPage+=d;renderState(lastState)};
+  prevBtn.disabled=handPage===0;prevBtn.onclick=()=>go(-1);
+  nextBtn.disabled=handPage===pages-1;nextBtn.onclick=()=>go(1);
+  playBtn.disabled=!nextPlayable;playBtn.onclick=nextPlayable;
+}
 function sortCards(cards){
   const list=cards.slice();
   if(handSortMode==="color"){
@@ -2520,8 +2576,10 @@ function renderState(s){
   if(!s)return;
   const prev=lastState;
   const oldPile=$("discardCard").cloneNode(true), rects={};
-  document.querySelectorAll("#hand [data-card]").forEach(e=>rects[e.dataset.card]=e.getBoundingClientRect());
-  const oldFaces=new Map([...document.querySelectorAll("#hand [data-card]"),$("drawPile")].map(e=>[e.dataset.card||"deck",[e.className,e.innerHTML]]));
+  const playedEl=s.top&&$("hand").querySelector(`[data-card="${CSS.escape(s.top.id)}"]`);
+  if(playedEl)rects[s.top.id]=playedEl.getBoundingClientRect();
+  const flipping=prev&&prev.dark!==s.dark;
+  const oldFaces=new Map([...(flipping?[...$("hand").children].slice(0,40):[]),$("drawPile")].map(e=>[e.dataset.card||"deck",[e.className,e.innerHTML]]));
   if(prev!==s)deadline=s.left?Date.now()+s.left:0;
   setSide(s.dark);
   document.querySelectorAll(".colorbtn").forEach((b,i)=>{b.dataset.color=COLORS[i];b.className="colorbtn "+COLORS[i];b.ariaLabel=COLORS[i]});
@@ -2545,7 +2603,8 @@ function renderState(s){
   if(ringKey && ringKey!==lastRingKey && !pendingSwap && !autoDrawing) playSfx("ring");
   lastRingKey = ringKey;
 
-  selectedCardIds = selectedCardIds.filter(id=>myHand.some(c=>c.id===id));
+  const handIds=new Set(myHand.map(c=>c.id));
+  selectedCardIds = selectedCardIds.filter(id=>handIds.has(id));
   if(!isMyTurn||!s.active||pendingSwap||autoDrawing) selectedCardIds=[];
 
   $("gameRoom").textContent=(s.room||"").slice(0,10);
@@ -2679,7 +2738,13 @@ function renderState(s){
   const newHandIds=new Set(myHand.map(c=>c.id));
   const canAct = !!(isMyTurn && !pendingSwap && !autoDrawing && s.active);
   const legalAlone = c => canPlaySingle(c, meObj);
+  const memo=new Map();
   const isPlayableNow = c => {
+    const k=myDrawn?c.id:c.color+"|"+c.value+"|"+(c.stack||"");
+    if(!memo.has(k))memo.set(k,checkPlayable(c));
+    return memo.get(k);
+  };
+  const checkPlayable = c => {
     if(!canAct) return false;
     if(myDrawn && c.id!==myDrawnId) return false;
     if(legalAlone(c)) return true;
@@ -2695,24 +2760,51 @@ function renderState(s){
   document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("sort-active",b.dataset.view===view));
   document.querySelector('[data-view="front"]').textContent=`Front (${s.dark?"dark":"light"})`;
   document.querySelector('[data-view="back"]').textContent=`Back (${s.dark?"light":"dark"})`;
-  const handHtml=myHand.map(c=>{
+  const selSet=new Set(selectedCardIds);
+  const stacked=prefs.stack!==false&&myHand.length>=stackAt();
+  const groups=new Map();
+  for(const c of myHand){
+    const k=stacked?stackKey(c):c.id;
+    if(!groups.has(k))groups.set(k,[]);
+    groups.get(k).push(c);
+  }
+  const allGroups=[...groups.values()];
+  const pages=Math.max(1,Math.ceil(allGroups.length/HAND_PAGE));
+  if(myDrawnId&&myDrawnId!==seenDrawnId){
+    const at=allGroups.findIndex(g=>g.some(c=>c.id===myDrawnId));
+    if(at>=0)handPage=Math.floor(at/HAND_PAGE);
+  }
+  seenDrawnId=myDrawnId;
+  handPage=Math.min(Math.max(0,handPage),pages-1);
+  let fresh=0;
+  const handHtml=allGroups.slice(handPage*HAND_PAGE,(handPage+1)*HAND_PAGE).map(g=>{
+    const c=g.find(x=>x.id===myDrawnId)||g[0];
     const face=view==="back"&&c.alt?c.alt:c;
-    const isNew = prevHandIds.size>0 && !prevHandIds.has(c.id);
-    const isSel = selectedCardIds.includes(c.id);
+    const isNew = prevHandIds.size>0 && g.some(x=>!prevHandIds.has(x.id)) && ++fresh<=30;
+    const picked=g.filter(x=>selSet.has(x.id)).length, isSel = picked>0;
+    const badge=g.length>1?`<b class="qty">${picked?picked+"/":"x"}${g.length}</b>`:"";
     const state = view==="back"&&c.alt ? "unplayable" : !canAct ? "idle" : (isPlayableNow(c) ? "playable" : "unplayable");
-    return `<button class="card hand-card ${face.color} ${state} ${isSel?"selected":""} ${isNew?"anim-draw":""}" type="button" data-card="${c.id}" data-value="${escapeHtml(face.value)}" data-color="${escapeHtml(face.color)}" aria-label="${escapeHtml(face.color)} ${escapeHtml(cardName(face.value))}" ${state==="playable"?"":'aria-disabled="true"'}><span>${renderCardFace(face.value)}</span>${c.alt&&view==="both"?`<i class="${c.alt.color}">${renderCardFace(c.alt.value)||"W"}</i>`:""}</button>`;
+    return `<button class="card hand-card ${face.color} ${state} ${isSel?"selected":""} ${isNew?"anim-draw":""}" type="button" data-card="${c.id}" data-value="${escapeHtml(face.value)}" data-color="${escapeHtml(face.color)}" aria-label="${escapeHtml(face.color)} ${escapeHtml(cardName(face.value))}" ${state==="playable"?"":'aria-disabled="true"'}><span>${renderCardFace(face.value)}</span>${c.alt&&view==="both"?`<i class="${c.alt.color}">${renderCardFace(c.alt.value)||"W"}</i>`:""}${badge}</button>`;
   }).join("");
   const rebuilt=$("hand").dataset.h!==handHtml;
   if(rebuilt){$("hand").dataset.h=handHtml;$("hand").innerHTML=handHtml}
+  renderPager(pages,allGroups.length,canAct?()=>{
+    for(let step=1;step<=pages;step++){
+      const n=(handPage+step)%pages;
+      if(allGroups.slice(n*HAND_PAGE,(n+1)*HAND_PAGE).some(g=>g.some(isPlayableNow))){handPage=n;renderState(lastState);return}
+    }
+  }:null);
   if(tipTarget && !tipTarget.isConnected) hideTip();
   prevHandIds=newHandIds;
 
-  if(rebuilt)$("hand").querySelectorAll("[data-card]").forEach(el=>el.addEventListener("click",()=>{
+  $("hand").onclick=e=>{
+    const el=e.target.closest("[data-card]");if(!el)return;
     const c=myHand.find(x=>x.id===el.dataset.card);if(!c)return;
     if(!el.classList.contains("playable")){
       if(el.classList.contains("unplayable")){el.classList.remove("shake");void el.offsetWidth;el.classList.add("shake");el.addEventListener("animationend",()=>el.classList.remove("shake"),{once:true})}
       return;
     }
+    const all=selectAll&&myHand.length>=20;
     waitingForColor=false;$("colorPicker").classList.add("hidden");const tpk=$("targetPicker");if(tpk)tpk.classList.add("hidden");pendingCardIds=null;pendingTargetColor=null;
     if(!multiAllowed){
       const isTarget = isTargetPlus(c.value);
@@ -2733,10 +2825,23 @@ function renderState(s){
       sendHost({type:"play",cardIds:[c.id]});
       return;
     }
-    if(selectAll&&myHand.length>=20&&!(hasDrawn&&c.id===drawnCardId)){
+    /* a stack adds one more copy per click; once all are picked, the next click clears it */
+    if(prefs.stack!==false&&myHand.length>=stackAt()&&!all&&!hasDrawn){
+      const mine=myHand.filter(o=>stackKey(o)===stackKey(c));
+      const chosen=new Set(selectedCardIds);
+      const next=mine.find(o=>!chosen.has(o.id));
+      if(!next){const ids=new Set(mine.map(o=>o.id));selectedCardIds=selectedCardIds.filter(id=>!ids.has(id));renderState(lastState);return}
+      if(next!==c){
+        const first=myHand.find(x=>x.id===selectedCardIds[0]);
+        const fits=first&&first.value===next.value&&((first.color===next.color&&activeRules.allowDuplicates)||(next.color!=="wild"&&activeRules.allowSameNumber));
+        selectedCardIds=fits?[...selectedCardIds,next.id]:[next.id];
+        renderState(lastState);return;
+      }
+    }
+    if(all&&!(hasDrawn&&c.id===drawnCardId)){
       /* the clicked card goes last, so its color ends up on top */
       const group=myHand.filter(o=>o.id!==c.id&&o.value===c.value&&((o.color===c.color&&activeRules.allowDuplicates)||(c.color!=="wild"&&o.color!=="wild"&&activeRules.allowSameNumber)));
-      selectedCardIds=selectedCardIds.includes(c.id)?[]:[...group.map(o=>o.id),c.id];
+      selectedCardIds=!selectedCardIds.includes(c.id)?[...group.map(o=>o.id),c.id]:selectedCardIds.length>1?[c.id]:[];
     }else if(selectedCardIds.includes(c.id)){
       selectedCardIds=selectedCardIds.filter(id=>id!==c.id);
     }else if(selectedCardIds.length===0){
@@ -2752,7 +2857,7 @@ function renderState(s){
       }
     }
     renderState(lastState);
-  }));
+  };
 
   if(!isMyTurn||!s.active||pendingSwap||autoDrawing){
     $("colorPicker").classList.add("hidden");
@@ -3009,7 +3114,7 @@ $("playSelectedBtn").addEventListener("click",()=>{
   if(!selectedCardIds.length || !lastState)return;
   const meIdx = lastState.players.findIndex(p=>p.id===lastState.you);
   const myHand = meIdx>=0 ? (lastState.players[meIdx].hand||[]) : [];
-  const chosenCards = selectedCardIds.map(id=>myHand.find(c=>c.id===id)).filter(Boolean);
+  const chosenCards = cardsById(myHand,selectedCardIds);
   const anyWild = chosenCards.some(c=>c.color==="wild");
   const anyTarget = chosenCards.some(c=>isTargetPlus(c.value));
   if(anyWild){
@@ -3034,7 +3139,7 @@ $("colorPicker").querySelectorAll("[data-color]").forEach(b=>b.addEventListener(
   const color = b.dataset.color;
   const meIdx = lastState.players.findIndex(p=>p.id===lastState.you);
   const myHand = meIdx>=0 ? (lastState.players[meIdx].hand||[]) : [];
-  const chosenCards = pendingCardIds.map(id=>myHand.find(c=>c.id===id)).filter(Boolean);
+  const chosenCards = cardsById(myHand,pendingCardIds);
   const anyTarget = chosenCards.some(c=>isTargetPlus(c.value));
   waitingForColor=false;
   $("colorPicker").classList.add("hidden");
@@ -3122,8 +3227,19 @@ $("lobbyPlayers").addEventListener("click",e=>{
   if(c){send(c,{type:"reject",reason:"The host removed you from the room."});setTimeout(()=>dropConn(c),500)}
   broadcastLobby();
 });
-$("leaveLobbyBtn").addEventListener("click",leave);
-$("leaveGameBtn").addEventListener("click",leave);
+function askLeave(){
+  const d=document.createElement("dialog");
+  d.className="panel";
+  d.style.cssText="margin:auto;color:inherit;width:min(340px,92vw)";
+  d.innerHTML=`<h2>Leave the room?</h2><p class="sub">${isHost?"You're the host, so this closes the room for everyone.":"You'll leave this game."}</p><div class="row"><button type="button" class="secondary" autofocus>Stay</button><button type="button" class="danger">Leave</button></div>`;
+  const [stay,go]=d.querySelectorAll("button");
+  stay.onclick=()=>d.close();
+  go.onclick=()=>{d.close();leave()};
+  d.onclose=()=>d.remove();
+  document.body.appendChild(d);d.showModal();
+}
+$("leaveLobbyBtn").addEventListener("click",askLeave);
+$("leaveGameBtn").addEventListener("click",askLeave);
 window.addEventListener("beforeunload",()=>{leftOnPurpose=true;if(isHost){for(const c of connections.values())send(c,{type:"hostleft"})}else{const c=connections.get(hostId);if(c&&c.open)send(c,{type:"leave"})}stopAutoDraw();stopPingLoop();teardownNet()});
 
 try{
@@ -3145,6 +3261,10 @@ $("playerName").value=String(load("wonName",$("playerName").value)).slice(0,16);
 $("playerName").addEventListener("input",e=>saveName(e.target.value));
 const prefs=load("wonPrefs",{sfx:true,anim:true});
 function applyPrefs(){sfxMuted=!prefs.sfx;document.body.classList.toggle("noanim",!prefs.anim);$("optSfx").checked=prefs.sfx;$("optAnim").checked=prefs.anim}
+$("optStack").checked=prefs.stack!==false;
+$("optStackAt").value=stackAt();
+$("optStackAt").onchange=e=>{prefs.stackAt=parseInt(e.target.value,10)||100;e.target.value=stackAt();store("wonPrefs",prefs);if(lastState)renderState(lastState)};
+$("optStack").onchange=e=>{prefs.stack=e.target.checked;store("wonPrefs",prefs);if(lastState)renderState(lastState)};
 for(const [id,k] of [["optSfx","sfx"],["optAnim","anim"]])$(id).onchange=e=>{prefs[k]=e.target.checked;store("wonPrefs",prefs);applyPrefs()};
 $("setBtn").onclick=()=>$("setPanel").classList.toggle("hidden");
 $("setClose").onclick=()=>$("setPanel").classList.add("hidden");
@@ -3196,7 +3316,7 @@ function burst(el,color,plus){
 /* UNO Flip: turn each card edge-on showing its old face, swap, then open the new face. */
 function flipCards(oldFaces,oldPile){
   const list=[[$("discardCard"),[oldPile.className,oldPile.innerHTML]],[$("drawPile"),oldFaces.get("deck")]];
-  document.querySelectorAll("#hand [data-card]").forEach(e=>list.push([e,oldFaces.get(e.dataset.card)]));
+  [...document.querySelectorAll("#hand [data-card]")].slice(0,40).forEach(e=>list.push([e,oldFaces.get(e.dataset.card)]));
   list.forEach(([el,old],i)=>{
     if(!old)return;
     const cls=el.className,html=el.innerHTML,delay=Math.min(i,16)*35;
@@ -3250,13 +3370,15 @@ $("chatInput").addEventListener("paste",e=>{const f=e.clipboardData.files[0];if(
 
 /* ===== Deck editor ===== */
 const DCOL=["red","blue","green","yellow","wild"];
-const clean=a=>(Array.isArray(a)?a:[]).slice(0,200).map(r=>[DCOL.includes(r?.[0])?r[0]:"wild",String(r?.[1]??"").trim().slice(0,16),Math.min(50,Math.max(0,parseInt(r?.[2],10)||0)),["y","n"].includes(r?.[3])?r[3]:""]).filter(r=>r[1]&&r[2]);
+const clean=a=>(Array.isArray(a)?a:[]).slice(0,200).map(r=>[DCOL.includes(r?.[0])?r[0]:"wild",String(r?.[1]??"").trim().slice(0,16),Math.min(50,Math.max(0,parseInt(r?.[2],10)||0)),["y","n"].includes(r?.[3])?r[3]:"",r?.[4]==="x"?"x":""]).filter(r=>r[1]&&r[2]);
 let presets=load("wonPresets",{});
 let rows=[];
 const DESC=(c,v)=>cardInfo(c,v).desc||"Custom card: no special power. Matches by color or name.";
 const face=(c,v)=>`<div class="card ${c}"><span>${renderCardFace(v)}</span></div>`;
 const info=(c,v)=>`<div class="info"><b>${escapeHtml(cardInfo(c,v).title)}</b>${escapeHtml(DESC(c,v))}</div>`;
 const readRows=()=>clean(rows);
+const GONE=[["","When discarded: default"],["x","When discarded: never put back"]];
+const goneOptions=g=>GONE.map(([a,t])=>`<option value="${a}" ${a===(g||"")?"selected":""}>${t}</option>`).join("");
 function draw(){
   const sum=f=>rows.filter(f).reduce((n,r)=>n+r[2],0),all=sum(()=>true);
   $("dTotal").textContent=`(${all} cards)`;
@@ -3265,7 +3387,7 @@ function draw(){
   const num=r=>VALUE_ORDER[r[1]]??30,col=r=>COLOR_ORDER[r[0]];
   const shown=rows.map((r,i)=>[...r,i]).filter(r=>!want||std(r[0],r[1])===(want==="default"));
   if(by)shown.sort((a,b)=>by==="num"?num(a)-num(b)||col(a)-col(b):col(a)-col(b)||num(a)-num(b));
-  $("dRows").innerHTML=shown.map(([c,v,n,f,i])=>`<div class="drow" data-i="${i}">${face(c,v)}${info(c,v)}${plusValue(v)?`<select data-f aria-label="Stacking" style="width:auto;padding:4px;font-size:11px">${[["","Stack: depends on rules"],["y","Stack: forced yes"],["n","Stack: forced no"]].map(([a,t])=>`<option value="${a}" ${a===(f||"")?"selected":""}>${t}</option>`).join("")}</select>`:""}<button class="small secondary" data-d="-1" aria-label="One fewer">−</button><b>${n}</b><button class="small secondary" data-d="1" aria-label="One more">+</button><button class="small danger" data-d="0" aria-label="Remove">✕</button></div>`).join("")||'<p class="sub">No cards match this filter.</p>';
+  $("dRows").innerHTML=shown.map(([c,v,n,f,g,i])=>`<div class="drow" data-i="${i}">${face(c,v)}${info(c,v)}${plusValue(v)?`<select data-f aria-label="Stacking" style="width:auto;padding:4px;font-size:11px">${[["","Stack: depends on rules"],["y","Stack: forced yes"],["n","Stack: forced no"]].map(([a,t])=>`<option value="${a}" ${a===(f||"")?"selected":""}>${t}</option>`).join("")}</select>`:""}<select data-g aria-label="When discarded" style="width:auto;padding:4px;font-size:11px">${goneOptions(g)}</select><button class="small secondary" data-d="-1" aria-label="One fewer">−</button><b>${n}</b><button class="small secondary" data-d="1" aria-label="One more">+</button><button class="small danger" data-d="0" aria-label="Remove">✕</button></div>`).join("")||'<p class="sub">No cards match this filter.</p>';
 }
 $("dSort").onchange=$("dFilter").onchange=draw;
 $("dRows").onclick=e=>{
@@ -3275,10 +3397,11 @@ $("dRows").onclick=e=>{
   if(rows[i][2]<1)rows.splice(i,1);
   draw();
 };
-$("dRows").onchange=e=>{if(e.target.matches("[data-f]"))rows[+e.target.parentNode.dataset.i][3]=e.target.value};
+$("dRows").onchange=e=>{if(e.target.matches("[data-f]"))rows[+e.target.parentNode.dataset.i][3]=e.target.value;if(e.target.matches("[data-g]"))rows[+e.target.parentNode.dataset.i][4]=e.target.value};
 function fill(r){rows=r.map(x=>[...x]);draw()}
 $("aCol").innerHTML=DCOL.map(c=>`<option>${c}</option>`).join("");
 $("dAdd").insertAdjacentHTML("beforebegin",'<select id="aStack" class="hidden" aria-label="Stacking for the new card" style="width:auto"><option value="">Stack: depends on rules</option><option value="y">Stack: forced yes</option><option value="n">Stack: forced no</option></select>');
+$("dAdd").insertAdjacentHTML("beforebegin",`<select id="aGone" aria-label="When the new card is discarded" style="width:auto">${goneOptions("")}</select>`);
 $("aVal").innerHTML=Object.keys(VALUE_ORDER).filter(v=>!v.includes("+")&&!["WDC","SE","Flip"].includes(v)).map(v=>`<option value="${v}">${escapeHtml(cardName(v))}</option>`).join("")+'<option value="+">Plus (+N)</option><option value="T+">Target +N</option><option value="E+">Everyone +N</option><option value="">Make your own…</option>';
 const picked=()=>{
   let v=$("aVal").value;
@@ -3300,12 +3423,12 @@ $("aCol").onchange=$("aName").oninput=$("aType").onchange=$("aAmt").oninput=prev
 $("dAdd").onclick=()=>{
   const [c,v]=picked(),n=Math.min(50,Math.max(1,parseInt($("aQty").value,10)||1));
   if(!v){$("aName").focus();return}
-  const f=plusValue(v)?$("aStack").value:"",old=rows.find(r=>r[0]===c&&r[1]===v&&(r[3]||"")===f);
-  if(old)old[2]=Math.min(50,old[2]+n);else rows.unshift([c,v,n,f]);
+  const f=plusValue(v)?$("aStack").value:"",g=$("aGone").value,old=rows.find(r=>r[0]===c&&r[1]===v&&(r[3]||"")===f&&(r[4]||"")===g);
+  if(old)old[2]=Math.min(50,old[2]+n);else rows.unshift([c,v,n,f,g]);
   draw();
 };
 preview();
-function group(cards){const m={};for(const c of cards){const k=c.color+"|"+c.value+"|"+(c.stack||"");m[k]??=[c.color,c.value,0,c.stack||""];m[k][2]++}return Object.values(m).sort((a,b)=>COLOR_ORDER[a[0]]-COLOR_ORDER[b[0]]||(VALUE_ORDER[a[1]]??30)-(VALUE_ORDER[b[1]]??30))}
+function group(cards){const m={};for(const c of cards){const g=c.gone?"x":"",k=c.color+"|"+c.value+"|"+(c.stack||"")+"|"+g;m[k]??=[c.color,c.value,0,c.stack||"",g];m[k][2]++}return Object.values(m).sort((a,b)=>COLOR_ORDER[a[0]]-COLOR_ORDER[b[0]]||(VALUE_ORDER[a[1]]??30)-(VALUE_ORDER[b[1]]??30))}
 function listPresets(){$("dPreset").innerHTML=Object.keys(presets).map(n=>`<option>${escapeHtml(n)}</option>`).join("")||'<option value="">No saved presets</option>'}
 function setDeck(d){if(!isHost||roomStarted)return;rules.deck=d;store("wonRules",rules);broadcastLobby();$("deckPanel").classList.add("hidden")}
 $("deckBtn").onclick=()=>{listPresets();fill(rules.deck||group(makeDeck({...rules,deck:null})));$("deckPanel").classList.remove("hidden")};
