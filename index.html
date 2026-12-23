@@ -238,11 +238,22 @@ body:not(.noanim) .hand-card.anim-draw{animation:flashDraw .5s cubic-bezier(.22,
 .hand-card{position:relative}.hand-card .qty{position:absolute;right:-4px;bottom:-4px;background:#111621;color:#fff;border:1px solid #fff;border-radius:99px;padding:2px 6px;font:800 11px system-ui}
 #aPrev{display:flex;gap:8px;align-items:center;margin:8px 0}
 .add{display:flex;gap:6px;flex-wrap:wrap}.add>*{flex:1;width:auto;min-width:80px;padding:8px}
+body.spectating #game .controls:not(#handPager){display:none!important}
+body.spectating:not(.pov) #game .hand-header,body.spectating:not(.pov) #hand,body.spectating:not(.pov) #handPager{display:none!important}
+.seat.watchable{cursor:pointer}.seat.watchable{max-width:214px;width:max-content}body.spectating #tableStage{margin-top:24px;margin-bottom:44px}@media(max-width:560px){.seat.watchable{max-width:124px}}.seat.viewed{border-color:#5ab0ff;box-shadow:0 0 0 2px #5ab0ff}
+.minis{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px;margin-top:4px}
+.mini{width:19px;height:27px;border:1px solid #fff;border-radius:4px;display:flex;align-items:center;justify-content:center;overflow:hidden;font:900 9px system-ui;font-style:normal;color:#fff}
+.mini.yellow{color:#202020}.mini svg.card-icon,.mini svg.card-icon.wide{width:15px;height:13px}.mini b{font-size:6px!important}
+.minis>b{font-size:11px;color:var(--gold);margin-left:2px}
+.ping{color:#1769e0;font-weight:900}.chat-msg .ping{color:#5ab0ff}
+#mentionMenu{max-height:148px;overflow-y:auto;border-top:1px solid #ffffff14;padding:4px;flex:0 0 auto}
+#mentionMenu button{display:block;width:100%;text-align:left;background:none;color:var(--text);padding:8px 10px;font-size:14px;transform:none}
+#mentionMenu button[aria-selected="true"],#mentionMenu button:hover{background:#5ab0ff30;color:#5ab0ff}
 </style>
 </head>
 <body>
 <!-- VERSION: any AI or person editing this file MUST increment the version number below with every change (2.0.9 -> 2.0.10 and so on). -->
-<div id="ver" style="position:fixed;right:6px;bottom:calc(2px + env(safe-area-inset-bottom,0px));z-index:30;font:600 10px system-ui;opacity:.55;pointer-events:none">v2.0.21</div>
+<div id="ver" style="position:fixed;right:6px;bottom:calc(2px + env(safe-area-inset-bottom,0px));z-index:30;font:600 10px system-ui;opacity:.55;pointer-events:none">v2.0.24</div>
 <div id="turnLight" aria-hidden="true"></div>
 <header>
   <div class="logo">WON</div>
@@ -290,24 +301,41 @@ body:not(.noanim) .hand-card.anim-draw{animation:flashDraw .5s cubic-bezier(.22,
     <h2 style="margin-bottom:4px">House Rules <span class="sub" style="font-size:12px;font-weight:500" id="rulesHint">(Host can edit)</span></h2>
     <div id="rPresets" class="row" style="margin:8px 0;gap:6px"><select id="rSel" style="padding:6px"></select><button type="button" class="small" id="rSave">Save preset</button><button type="button" class="small" id="rRen">Rename</button><button type="button" class="small danger" id="rDel">Delete</button><button type="button" class="small secondary" id="rExp">Export</button><button type="button" class="small secondary" id="rImp">Import</button></div>
     <div class="rules-tabs">
-      <button type="button" class="rules-tab active" data-rules-tab="general">General</button>
+      <button type="button" class="rules-tab active" data-rules-tab="room">Room</button>
+      <button type="button" class="rules-tab" data-rules-tab="general">General</button>
       <button type="button" class="rules-tab" data-rules-tab="custom">Custom Cards</button>
 <button type="button" class="rules-tab" data-rules-tab="variants">Variants</button>
 <button type="button" class="rules-tab" data-rules-tab="bots">Bots</button>
     </div>
 
-    <div class="rules-grid" id="rulesTabGeneral">
+    <div class="rules-grid" id="rulesTabRoom">
+      <div class="rule-item"><label for="hostSpectate">Host spectates<small>You run the room and watch without being dealt in</small></label><input id="hostSpectate" type="checkbox"></div>
+      <div class="rule-item">
+        <label for="ruleMaxPlayers">Max players<small>Room capacity (2–8)</small></label>
+        <input id="ruleMaxPlayers" type="number" min="2" max="8" value="4">
+      </div>
 <div class="rule-item"><label>Turn timer (seconds)<small>0 = off. Draws a card when time runs out</small></label><input id="ruleTimer" type="number" min="0" max="300" value="15"></div>
+      <div class="rule-item">
+        <label for="ruleEndCondition">Match end condition<small>When the game concludes</small></label>
+        <select id="ruleEndCondition">
+          <option value="first">First winner</option>
+          <option value="top">Top X finish</option>
+          <option value="all" selected>Until all finish</option>
+        </select>
+      </div>
+      <div class="rule-item" id="ruleTopXWrap">
+        <label for="ruleTopX">Top X winners<small>Number of winners before ending</small></label>
+        <input id="ruleTopX" type="number" min="1" max="7" value="2">
+      </div>
+    </div>
+
+    <div class="rules-grid hidden" id="rulesTabGeneral">
 <div class="rule-item"><label for="ruleEmptyDeck">Empty draw pile<small>What happens when it runs out</small></label><select id="ruleEmptyDeck"><option value="reshuffle">Reshuffle discard</option><option value="infinite">Infinite deck</option><option value="pass">Pass</option></select></div>
 <div class="rule-item"><label>Deck<small id="deckHint">Standard</small></label><button type="button" class="small" id="deckBtn">Edit deck</button></div>
 
       <div class="rule-item">
         <label for="ruleStartCards">Starting cards<small>Cards dealt to each player</small></label>
         <input id="ruleStartCards" type="number" min="3" max="15" value="7">
-      </div>
-      <div class="rule-item">
-        <label for="ruleMaxPlayers">Max players<small>Room capacity (2–8)</small></label>
-        <input id="ruleMaxPlayers" type="number" min="2" max="8" value="4">
       </div>
       <div class="rule-item">
         <label for="ruleAllowDuplicates">Allow duplicate cards<small>Play identical color &amp; value together</small></label>
@@ -346,18 +374,6 @@ body:not(.noanim) .hand-card.anim-draw{animation:flashDraw .5s cubic-bezier(.22,
       <div class="rule-item">
         <label for="ruleAllowVoluntaryPass">Allow voluntary pass<small>End turn without drawing or playing</small></label>
         <input id="ruleAllowVoluntaryPass" type="checkbox">
-      </div>
-      <div class="rule-item">
-        <label for="ruleEndCondition">Match end condition<small>When the game concludes</small></label>
-        <select id="ruleEndCondition">
-          <option value="first">First winner</option>
-          <option value="top">Top X finish</option>
-          <option value="all" selected>Until all finish</option>
-        </select>
-      </div>
-      <div class="rule-item" id="ruleTopXWrap">
-        <label for="ruleTopX">Top X winners<small>Number of winners before ending</small></label>
-        <input id="ruleTopX" type="number" min="1" max="7" value="2">
       </div>
     </div>
 
@@ -906,6 +922,7 @@ function syncRulesUI(){
   document.querySelectorAll(".rules-box input, .rules-box select").forEach(el => {
     el.disabled = !isHost || roomStarted;
   });
+  $("hostSpectate").checked=!!spectatorName;
   showPreset();
   $("addBotBtn").disabled=!isHost||roomStarted;
   $("deckBtn").disabled=!isHost||roomStarted||rules.variant==="flip";
@@ -960,8 +977,17 @@ function unpackHand(h){
 const mapHands=(s,fn)=>({...s,players:s.players.map(p=>({...p,hand:fn(p.hand)}))});
 function send(conn,msg){try{if(conn&&conn.open)conn.send(msg.state?{...msg,state:mapHands(msg.state,packHand)}:msg)}catch(e){console.warn(e)}}
 function sendHost(msg){if(isHost){handleHostAction(myPlayerId,msg)}else{const c=connections.get(hostId);send(c,{type:"action",action:msg})}}
+let hostSpectating=false,spectatorName="";
+function setSpectating(on){
+  if(!isHost||roomStarted||on===hostSpectating)return;
+  if(on)players=players.filter(p=>p.id!==myPlayerId);
+  else if(players.filter(p=>!p.disconnected&&!p.bot).length>=rules.maxPlayers){alert("The room is full. Raise Max players to join in.");syncRulesUI();return}
+  else players.unshift({id:myPlayerId,name:selectedName,hand:[]});
+  hostSpectating=on;broadcastLobby();
+}
 function broadcastLobby(){
-  const data={type:"lobby",room:myId,rules,players:players.map(p=>({id:p.id,name:p.name,bot:!!p.bot,difficulty:p.difficulty||null,host:p.id===myPlayerId,disconnected:!!p.disconnected,ping:p.id===myPlayerId?0:(playerPings[p.id]??null)})),started:roomStarted};
+  if(isHost)spectatorName=hostSpectating?selectedName:"";
+  const data={type:"lobby",room:myId,rules,spectator:spectatorName,players:players.map(p=>({id:p.id,name:p.name,bot:!!p.bot,difficulty:p.difficulty||null,host:p.id===myPlayerId,disconnected:!!p.disconnected,ping:p.id===myPlayerId?0:(playerPings[p.id]??null)})),started:roomStarted};
   for(const c of connections.values())send(c,data);
   renderLobby();
 }
@@ -974,11 +1000,11 @@ function renderLobby(){
     const pPing = p.id===myPlayerId ? (isHost?0:myPing) : (playerPings[p.id]??null);
     const pingText = pPing!==null ? ` · ${pPing}ms` : "";
     return `<div class="player"><span>${escapeHtml(p.name)} ${p.id===myPlayerId?"(you)":""} ${p.bot?"· BOT":""}</span><span class="sub">${p.disconnected?"RECONNECTING...":(p.id===myPlayerId&&isHost?"HOST":"CONNECTED")}${p.disconnected?"":pingText}${isHost&&p.id!==myPlayerId?` <button type="button" class="danger small" data-kick="${escapeHtml(p.id)}">Kick</button>`:""}</span></div>`;
-  }).join("");
+  }).join("")+(spectatorName?`<div class="player"><span>${escapeHtml(spectatorName)} ${isHost?"(you)":""}</span><span class="sub">HOST · SPECTATING</span></div>`:"");
   const liveCount=players.filter(p=>!p.disconnected).length;
   const dcNames=players.filter(p=>p.disconnected).map(p=>p.name);
   $("startBtn").disabled=!isHost||liveCount<2||roomStarted;
-  $("lobbyStatus").textContent=roomStarted?"Game in progress":liveCount<2?(dcNames.length?`Waiting for ${dcNames.join(", ")} to reconnect...`:"Waiting for at least one friend..."):(dcNames.length?`Ready to start (${dcNames.join(", ")} reconnecting, they can still rejoin after the start)`:"Ready to start");
+  $("lobbyStatus").textContent=roomStarted?"Game in progress":liveCount<2?(dcNames.length?`Waiting for ${dcNames.join(", ")} to reconnect...`:(spectatorName?"Waiting for at least two players or bots...":"Waiting for at least one friend...")):(dcNames.length?`Ready to start (${dcNames.join(", ")} reconnecting, they can still rejoin after the start)`:"Ready to start");
   syncRulesUI();
 }
 const NET_HINTS={
@@ -1336,7 +1362,7 @@ async function hostRoom(){
     if(busP){bus=await busP;if(bus)live.push("mqtt")}
     if(want("local")&&typeof BroadcastChannel!=="undefined")live.push("local");
     if(!live.length)throw new Error("No connection type could start. Check your internet or pick another type.");
-    isHost=true;myId=code;myPlayerId=code;hostId=code;
+    isHost=true;myId=code;myPlayerId=code;hostId=code;hostSpectating=false;spectatorName="";
     rules=cleanRules(load("wonRules",{}));
     players=[{id:code,name:selectedName,hand:[]}];connections=new Map();
     if(peer)peer.on("connection",addConnection);
@@ -1393,7 +1419,7 @@ function handleClientMessage(msg){
   if(msg.type==="welcome"){hostId=msg.host;myPlayerId=msg.playerId;badge("CONNECTED");updatePingBadge();return}
   if(msg.type==="lobby"){
     if(msg.started)return;
-    hostId=msg.room;
+    hostId=msg.room;spectatorName=String(msg.spectator||"").slice(0,16);
     if(msg.rules) rules={...DEFAULT_RULES,...msg.rules};
     players=msg.players.map(p=>{
       if(p.ping!==undefined && p.ping!==null) playerPings[p.id]=p.ping;
@@ -1444,84 +1470,24 @@ function readBotOptions(){
   botOptions={knowledge:$("botKnowledge").checked,reactions:$("botReactions").checked,chatter:$("botChatter").checked,curse:$("botCurse").checked};
 }
 const BOT_LINES={
-  play:[
-    "Nice.","Calculated.","Your move.","That works.","Oho.","Clean play.","One step closer.",
-    "Didn't see that coming, did you?","Let's keep this moving.","A little card-game magic.",
-    "I had a feeling.","That felt good.","The plan is coming together.","Easy decision.",
-    "Not bad, if I say so myself.","A very reasonable card to play.","The deck and I are cooperating.",
-    "That's going to be awkward for someone.","I regret nothing.","Next."
-  ],
-  draw:[
-    "Rough draw.","Unlucky.","Could be worse.","Not ideal.","The deck has jokes.",
-    "I did not order that card.","Well, that's one more card to babysit.","A detour. Fine.",
-    "The deck is testing me.","I'll pretend that was useful.","Just building options.",
-    "Interesting. Not helpful, but interesting.","A strategic inconvenience.","Moving on.",
-    "I can work with this. Probably.","That card better have a purpose.","The pile grows. So does my patience."
-  ],
-  stack:[
-    "A stack? Seriously?","You really had to do that?","Well, that's a lot of cards.",
-    "I was having a good turn, too.","Guess I'm collecting cards now.","That escalated quickly.",
-    "My hand did not need a growth spurt.","Fine. I'll take the pile.","That's a rude amount of cardboard.",
-    "I hope you're proud of yourself.","This is getting personal.","All right, let's see what the deck gives me."
-  ],
-  skip:[
-    "Seriously?","My turn? Apparently not.","Well, that's annoying.","I was just getting started.",
-    "Excuse me? I was next.","Rude. Extremely rude.","And my turn vanishes. Great.",
-    "I'll just sit here, then.","That was absolutely unnecessary.","You could have let me play.",
-    "Wow. Okay. I see how it is.","A direct attack on my schedule.","I had a whole plan!"
-  ],
-  reverse:[
-    "Changing direction? Bold.","The turn order has betrayed me.","I was lined up next!",
-    "Oh, we're going backwards now.","That's one way to avoid me.","The entire table just shifted.",
-    "I had the timing figured out, too.","Well, there goes my turn.","Nice reversal. I hate it.",
-    "You just rearranged the whole evening.","A plot twist in card form.","I was absolutely not ready for that."
-  ],
-  plus:[
-    "A penalty? For me?","That's a nasty little surprise.","I was hoping to avoid that.",
-    "More cards. Lovely.","You really chose violence against my hand.","Fine, pile them on.",
-    "My hand is becoming a novel.","That's going to take a while to sort out.","I see your strategy. I dislike it.",
-    "Well played. Unfortunately.","I deserved better than this deck.","Not the welcome I wanted."
-  ],
-  win:[
-    "GG!","That's a wrap!","Let's go!","Finally!","That was a good one.",
-    "I'll be accepting compliments now.","The cards have spoken.","A beautiful finish.",
-    "Well played, everyone.","Victory tastes like cardboard.","Put that one in the highlights.",
-    "I would like to thank the deck.","And that's game!","Good match!"
-  ],
-  swap:[
-    "A hand swap? That's chaotic.","Let's trade problems.","Hope you like my cards.",
-    "This is either genius or a disaster.","A little change of scenery.","You can have these. Please.",
-    "Interesting trade. Very interesting.","Let's see who got the better deal.","That's a bold exchange.",
-    "You just inherited my problems.","I hope you enjoy that hand.","Well, that's a plot twist.",
-    "A trade offer. Accepted.","I cannot believe we just did that."
-  ],
-  pass:[
-    "No play. I'll wait.","Nothing useful. Your turn.","I'll hold onto these.",
-    "Not risking it.","The deck wins this round.","Can't do much with that.",
-    "Passing. Don't get comfortable.","No move this time."
-  ],
-  uno:[
-    "WON! ONE CARD LEFT!","UNO! Try and catch me.","ONE. MORE. CARD.",
-    "Down to one. Don't blink.","UNO! I'm almost out.","One card remaining. You have been warned.",
-    "WON! You heard me.","One card. This is not a drill.","UNO! Good luck stopping me.",
-    "Just one card left. The pressure is on.","UNO! Everybody suddenly got quiet.",
-    "One card away. Make your move.","WON! Keep those eyes open.","I said UNO. Now what?"
-  ],
-  catch:[
-    "CAUGHT YOU! You forgot to call WON!","Too slow. That's a penalty.","No WON? I'll take those cards, thanks.",
-    "I saw that. Draw your penalty.","You really thought nobody would notice?","Caught in 4K. Take the cards.",
-    "Forgot to call it? That's unfortunate.","Penalty time. Should've called it."
-  ],
-  chatter:[
-    "Anyone keeping score?","This game is getting interesting.","I have a plan. Probably.",
-    "The deck is feeling generous today.","Bold move.","I can feel a comeback arc starting.",
-    "This table is full of suspicious people.","I am thinking several moves ahead. Maybe two.",
-    "The silence is suspicious.","Everybody looks way too confident.","I trust absolutely no one here.",
-    "The next card will decide everything. Or nothing.","I should probably stop narrating.",
-    "Still calculating.","My strategy is classified.","The vibes are questionable.",
-    "Someone is about to regret a decision.","I wonder what the deck is plotting.",
-    "This is a very serious card game.","I am being so normal about this game."
-  ]
+  play:['there you go', 'ok your turn', 'easy', "that'll do", 'hmm ok, this one', 'been holding that for a while', "don't mind me", 'sorry not sorry', 'one less to worry about', "let's see you deal with that", 'yep', 'alright next', 'i think that was the right call', "could've been worse", 'keeping it simple', 'that one was bugging me'],
+  draw:['bruh', 'nothing. of course', 'ok the deck hates me', 'great, another one', 'i had literally everything but that color', 'one more for the collection', "please be good... it's not", 'lol ok', 'who shuffled this', 'come on', "that's not what i ordered", "fine, i'll keep it", 'every single time', 'my hand keeps getting wider'],
+  stack:['oh come on', 'are you serious rn', "that's SO many cards", 'i was doing fine!!', 'ok who started this', "i'm not even mad. ok i'm a little mad", 'there goes my game', 'welp', "i'm gonna remember this", "that's just mean", 'guess i live here now'],
+  bigstack:['HOW many??', 'i need a second hand for my hand', "that's half the deck", 'nah this is actually criminal', "i can't even see all of these", "ok i'm never recovering from that"],
+  skip:['hey i was next!', 'wow ok', 'skipped again, cool', 'i had a good one ready too', "you're scared of my turn huh", 'rude', "i'll just sit here then", 'what did i do to you', 'not the skip'],
+  reverse:["wait it's going the other way?", 'nooo i was about to go', 'ugh, reverse', 'you did that on purpose', 'so close to my turn', 'ok uno reverse, very funny', 'there goes my plan'],
+  plus:['seriously? me?', 'thanks for the gift', "i didn't even do anything", 'ok that one hurt', "noted. you're on my list", 'more cards, yay', "you could've picked anyone", 'i was almost out too'],
+  win:['GG!!', "LET'S GOOO", 'ez. ok not that ez', "i can't believe that worked", 'gg everyone', "i'm done, good luck you guys", 'that last card felt so good', 'called it', "ok i'm just watching now"],
+  loss:['gg', 'ggs, i was so close', 'rematch?', 'nah run it back', 'well played', 'i blame the deck', 'ok that was fun', "next one's mine"],
+  swap:['wait those were MY cards', 'lol what is this hand', 'you can keep them', 'honestly this might be better', 'what have you been doing with these', 'no refunds', 'i had it all sorted!!', 'fair trade i guess'],
+  pass:['nothing, go', 'yeah i got nothing', 'pass', "can't do anything with these", 'skip me i guess', "you're good, go ahead", 'not this time'],
+  uno:['WON!', 'WON, watch out', 'one card left hehe', "WON!! don't you dare", 'uno... i mean WON', 'last card, be nice', "WON. please don't +4 me"],
+  threat:['someone stop them', "they're almost out, do something", 'uh guys, look at their card count', "i'm watching you", 'please tell me someone has a +4', "don't let them have this"],
+  lowhand:["ooh i'm close", 'two left, stay calm', 'nobody look at me', 'i can taste it', 'almost there'],
+  wild:["new color, you're welcome", "i'm choosing violence. and a color", "let's switch it up", "bet you don't have this color"],
+  start:['gl hf', 'good luck everyone', "ok i'm ready", 'no +4s on me please', "let's go", 'hi all, be nice'],
+  catch:["you didn't say WON!", 'caught you lol', 'too slow!', 'forgot something?', 'ha, take those', 'gotta call it next time'],
+  chatter:["who's winning rn", 'this is taking forever and i love it', 'i have a plan. kind of', "y'all are too quiet", "someone's holding a +4, i can feel it", 'my cards are so bad', 'brb... jk', 'this game is stressing me out', 'be honest, who has all the blues', "i'm being so patient", 'ok but that last round was crazy', "don't trust anyone here"]
 };
 const BOT_CURSE_LINES={
   stack:[
@@ -1544,20 +1510,58 @@ const BOT_CURSE_LINES={
     "THIS IS SOME ABSOLUTE BULLSHIT."
   ]
 };
-const BOT_INTERRUPTION_KINDS=new Set(["stack","skip","reverse","plus"]);
+const BOT_INTERRUPTION_KINDS=new Set(["stack","bigstack","skip","reverse","plus"]);
 function botSay(bot,kind){
   if(!bot)return;
   const interruption=BOT_INTERRUPTION_KINDS.has(kind);
   if(!botOptions.reactions && !(botOptions.curse&&interruption))return;
+  if(kind==="bigstack"&&botOptions.curse&&!botOptions.reactions)kind="stack";
   let lines=BOT_LINES[kind]||BOT_LINES.play;
   if(botOptions.curse&&interruption&&BOT_CURSE_LINES[kind]&&Math.random()<0.78){
     lines=BOT_CURSE_LINES[kind];
   }
-  hostChat(bot.id,lines[Math.floor(Math.random()*lines.length)]);
+  hostChat(bot.id,freshLine(lines));
+}
+let recentLines=[];
+const pickLine=l=>l[Math.floor(Math.random()*l.length)];
+function freshLine(lines){
+  const open=lines.filter(l=>!recentLines.includes(l)),line=pickLine(open.length?open:lines);
+  recentLines.push(line);if(recentLines.length>25)recentLines.shift();
+  return line;
+}
+/* Trigger words for when a bot is pinged; the first match wins. Replies only use public information. */
+const BOT_TRIGGERS=[
+  [/how many|card count|your (cards|hand)|what (do )?(you|u) (got|have)/,b=>[`${b.hand.length} left, not telling which`,`i've got ${b.hand.length}. stop peeking`,`${b.hand.length}. why, worried?`]],
+  [/colou?r/,()=>[`it's ${game.currentColor} rn`,`${game.currentColor}. pay attention lol`]],
+  [/whose turn|who'?s turn|your turn|hurry|slow|afk/,b=>current()?.id===b.id?["yeah yeah, thinking","give me a sec","ok ok going"]:[`it's ${current()?.name}'s turn, not mine`,`not me, poke ${current()?.name}`]],
+  [/\b(gg|ggs|wp|good game|well played)\b/,()=>["gg!","ggs","wp, that was fun"]],
+  [/\b(hi|hii+|hello|hey|heya|yo|sup|wassup)\b/,()=>["hey!","yo","hi hi","sup","hey, gl"]],
+  [/\b(bye|cya|gtg|see ya)\b/,()=>["bye!","cya","aw ok, later"]],
+  [/\b(thanks|thank you|thx|ty)\b/,()=>["np","anytime","you owe me one"]],
+  [/\b(sorry|sry|my bad)\b/,()=>["it's ok. this time","all good","i'll think about forgiving you"]],
+  [/\b(please|pls|plz|don'?t|mercy|spare)\b/,()=>["no promises","hmm... maybe","depends on my cards","ask nicer"]],
+  [/\+\s?\d|draw|stack|skip|revers/,()=>["don't even think about it","try it and see","you wouldn't","i might have one ready, who knows"]],
+  [/\b(bad|trash|noob|suck|sucks|dumb|stupid|loser|idiot|bot|ez|cooked|worst)\b/,()=>["rude","says you","we'll see who's laughing","ok that's going on the list","big talk for someone still holding cards"]],
+  [/\b(nice|good|great|cool|smart|goat|love|pro)\b/,()=>["aw thanks","i know right","stop, i'm blushing","you're not bad either"]],
+  [/\b(won|uno|winning|win)\b/,b=>b.hand.length<=2?["i'm so close, don't jinx it","maybe..."]:["not yet, give me time","i wish"]],
+  [/\b(lol|lmao|haha|xd)\b/,()=>["lol","haha","it's not funny. ok it's a little funny"]],
+  [/\?/,()=>["hmm, not sure","maybe","i'm not telling","good question","ask me after the game"]]
+];
+function botsAnswer(from,text){
+  const re=mentionRe(players.map(p=>p.name));if(!re)return;
+  const pinged=new Set((text.match(re)||[]).map(m=>m.slice(1).toLowerCase()));
+  const said=text.replace(re," ").toLowerCase(),match=game;
+  players.filter(p=>p.bot&&pinged.has(p.name.toLowerCase())).forEach((bot,i)=>setTimeout(()=>{
+    if(game!==match||!players.includes(bot))return;
+    const hit=BOT_TRIGGERS.find(([r])=>r.test(said));
+    const line=freshLine(hit?hit[1](bot):["what's up","yeah?","you called?","i'm busy winning","hm?"]);
+    lastChatAt[bot.id]=0;
+    hostChat(bot.id,Math.random()<.4?`@${from.name} ${line}`:line);
+  },900+i*700+Math.random()*900));
 }
 function maybeBotSay(bot,kind){
   if(!botOptions.reactions||!bot)return;
-  const rates={easy:{play:.055,draw:.045,pass:.04,uno:.12,swap:.08},normal:{play:.075,draw:.055,pass:.05,uno:.16,swap:.11},hard:{play:.095,draw:.07,pass:.06,uno:.2,swap:.14}};
+  const rates={easy:{play:.055,draw:.045,pass:.04,uno:.12,swap:.08,threat:.08,lowhand:.2,wild:.1},normal:{play:.075,draw:.055,pass:.05,uno:.16,swap:.11,threat:.12,lowhand:.25,wild:.14},hard:{play:.095,draw:.07,pass:.06,uno:.2,swap:.14,threat:.16,lowhand:.3,wild:.18}};
   const chance=(rates[bot.difficulty]||rates.normal)[kind]||.05;
   if(Math.random()<chance)botSay(bot,kind);
 }
@@ -1687,7 +1691,8 @@ function botTurn(){
     const color=chosen.color==="wild"?botChooseColor(hand):undefined;
     const batch=botBatch(p,chosen);
     botTryCallUno(p,batch.length);
-    maybeBotSay(p,"play");
+    const left=p.hand.length-batch.length;
+    maybeBotSay(p,left===2?"lowhand":threat&&threat.hand.length<=2?"threat":chosen.color==="wild"?"wild":"play");
     handleHostAction(p.id,{type:"play",cardIds:batch.map(c=>c.id),color,targetId:target});
   }else if(game.pendingDraw>0){
     handleHostAction(p.id,{type:"takeStack"});
@@ -1778,6 +1783,8 @@ function startGame(){
   renderState(stateFor(myPlayerId));broadcastLobby();
   if(current()?.bot) scheduleBotTurn();
   startBotChatter();
+  const greeters=players.filter(p=>p.bot),match=game;
+  if(greeters.length)setTimeout(()=>{if(game===match)botSay(pickLine(greeters),"start")},1200);
 }
 let turnKey=null,turnTimeout=null,turnEnds=0;
 function armTimer(){
@@ -1856,8 +1863,10 @@ function publicState(){
 }
 function stateFor(id){
   const s=publicState();
-  s.players=s.players.map((p,i)=>({...p,hand:players[i].id===id?p.hand:undefined}));
-  s.you=id;s.host=isHost;s.room=myId||hostId;
+  /* A spectating host and anyone who has finished can see every hand. */
+  const watching=(hostSpectating&&id===myPlayerId)||isFinished(id);
+  s.players=s.players.map((p,i)=>({...p,hand:watching||players[i].id===id?p.hand:undefined}));
+  s.watching=watching;s.you=id;s.host=isHost;s.room=myId||hostId;
   return s;
 }
 function broadcastState(){
@@ -2279,7 +2288,7 @@ function startAutoDraw(p){
 }
 function handleHostAction(id,a){
   if(!game||!game.active||!a)return;
-  const p=players.find(x=>x.id===id);if(!p)return;
+  const p=players.find(x=>x.id===id)||(hostSpectating&&id===myPlayerId&&a.type==="voteKick"?{}:null);if(!p)return;
   if(a.type==="uno"){
     if(isFinished(id))return;
     if(game.uno[id]&&p.hand.length===1)return;
@@ -2346,7 +2355,7 @@ function handleHostAction(id,a){
 
   if(a.type==="takeStack"){
     if(game.pendingDraw<=0)return;
-    if(p.bot)botReact(p,"stack");
+    if(p.bot)botReact(p,game.pendingDraw>=8?"bigstack":"stack");
     const amt=game.pendingDraw;
     give(p.hand,amt);
     const wasTargetChain=!!game.pendingTargetStack;
@@ -2424,7 +2433,7 @@ function resolveVoteKick(){
   const yesCount = Object.values(voteKick.votes).filter(v=>v==="yes").length;
   const noCount = Object.values(voteKick.votes).filter(v=>v==="no").length;
   const majority = Math.floor(total/2) + 1;
-  if(yesCount >= majority){
+  if(yesCount >= majority || (hostSpectating && voteKick.votes[myPlayerId]==="yes")){
     const kickedName = voteKick.targetName;
     const idx = players.findIndex(p=>p.id===voteKick.targetId);
     if(idx >= 0){
@@ -2462,6 +2471,8 @@ function finishGame(text){
   game.active=false;game.pendingSwap=null;game.lastMsg=text;setMessage(text);
   for(const [id,c] of connections)send(c,{type:"ended",reason:text});
   broadcastState();$("turnLabel").textContent="GAME OVER";
+  const losers=players.filter(p=>p.bot&&!isFinished(p.id)),match=game;
+  if(losers.length)setTimeout(()=>{if(game===match)botSay(pickLine(losers),"loss")},1500);
 }
 function endHostGame(reason){
   stopAutoDraw();
@@ -2518,7 +2529,7 @@ function renderCircleSeats(s){
 
   const n = s.players.length;
   seatPos={};
-  const myIdx = Math.max(0, s.players.findIndex(p=>p.id===s.you));
+  const myIdx = Math.max(0, s.players.findIndex(p=>p.id===(povId||s.you)));
   const rx = 41, ry = 41;
 
   layer.innerHTML = s.players.map((p, idx)=>{
@@ -2538,7 +2549,7 @@ function renderCircleSeats(s){
     const pingTag = (!isDc && pPing !== null) ? `<div class="ping-tag">${pPing} ms</div>` : "";
     const dcBadge = isDc ? `<div class="dc-badge">DISCONNECTED</div>` : "";
     const finBadge = isFin ? `<div class="fin-badge">FINISHED (#${winIdx+1})</div>` : "";
-    return `<div class="seat ${isMe?"me":""} ${isActive?"active":""} ${isDc?"disconnected":""} ${isFin?"finished":""}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%"><strong>${escapeHtml(p.name)}${isMe?" (you)":""}</strong><div class="count">${p.count} card${p.count===1?"":"s"}${unoText}</div>${pingTag}${finBadge}${dcBadge}</div>`;
+    return `<div data-seat="${escapeHtml(p.id)}" class="seat ${s.watching?"watchable":""} ${p.id===povId?"viewed":""} ${isMe?"me":""} ${isActive?"active":""} ${isDc?"disconnected":""} ${isFin?"finished":""}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%"><strong>${escapeHtml(p.name)}${isMe?" (you)":""}</strong><div class="count">${p.count} card${p.count===1?"":"s"}${unoText}</div>${pingTag}${finBadge}${dcBadge}${s.watching?miniCards(p):""}</div>`;
   }).join("");
   repositionBubbles();
 }
@@ -2571,6 +2582,26 @@ function showTargetPicker(s){
   });
 }
 
+let povId=null;
+function setPov(id){
+  if(id===povId)return;
+  povId=id;handPage=0;prevHandIds=new Set();
+  if(lastState)renderState(lastState);
+}
+/* Capture phase, so the path is read before any re-render detaches the clicked element. */
+document.addEventListener("click",e=>{
+  if(!lastState?.watching)return;
+  const path=e.composedPath().filter(n=>n.matches);
+  const seat=path.find(n=>n.matches("[data-seat]"));
+  if(seat){setPov(seat.dataset.seat===lastState.you?null:seat.dataset.seat);return}
+  if(!path.some(n=>n.matches("#hand,#handPager,.hand-header,#chatPanel,button,input,select")))setPov(null);
+},true);
+function miniCards(p){
+  const h=p.hand||[];
+  if(!h.length)return "";
+  const shown=h.length<10?sortCards(h):[h[0]];
+  return `<div class="minis">${shown.map(c=>`<i class="mini ${c.color}">${renderCardFace(c.value)||"W"}</i>`).join("")}${h.length>=10?`<b>+${h.length-1}</b>`:""}</div>`;
+}
 function renderState(s){
   showStats(s.stats);
   if(!s)return;
@@ -2595,7 +2626,9 @@ function renderState(s){
   const autoDrawing=!!s.autoDrawing;
   const isSwapMine = !!(pendingSwap && pendingSwap.playerId === s.you);
   const me=s.players.findIndex(p=>p.id===s.you);
-  const rawMyHand=me>=0?(s.players[me].hand||[]):[];
+  if(!s.watching||!s.players.some(p=>p.id===povId))povId=null;
+  const viewed=povId?s.players.find(p=>p.id===povId):null;
+  const rawMyHand=viewed?(viewed.hand||[]):me>=0?(s.players[me].hand||[]):[];
   const myHand=sortCards(rawMyHand);
   const isMyTurn=s.players[s.turn]&&s.players[s.turn].id===s.you&&s.active;
   const multiAllowed = !!(activeRules.allowDuplicates || activeRules.allowSameNumber);
@@ -2607,6 +2640,9 @@ function renderState(s){
   selectedCardIds = selectedCardIds.filter(id=>handIds.has(id));
   if(!isMyTurn||!s.active||pendingSwap||autoDrawing) selectedCardIds=[];
 
+  document.body.classList.toggle("spectating",!!s.watching);
+  document.body.classList.toggle("pov",!!viewed);
+  document.querySelector(".hand-header h2").textContent=viewed?`${viewed.name}'s hand`:"Your hand";
   $("gameRoom").textContent=(s.room||"").slice(0,10);
   if(!s.active){
     $("turnLabel").textContent="GAME OVER";
@@ -2867,7 +2903,7 @@ function renderState(s){
   $("drawPile").innerHTML=s.peek?`<span>WON</span><i class="${s.peek.color}">${renderCardFace(s.peek.value)||"W"}</i>`:"<span>WON</span>";
   if(prev&&prev!==s)animate(prev,s,oldPile,rects);
   if(prev&&prev.dark!==s.dark&&prefs.anim)flipCards(oldFaces,oldPile);
-  $("gameLog").textContent=`${s.players.length} players · ${s.deckCount} cards in draw pile · ${s.currentColor.toUpperCase()} is active`;
+  $("gameLog").textContent=`${s.watching?"You're spectating (click a player to see their view) · ":""}${s.players.length} players · ${s.deckCount} cards in draw pile · ${s.currentColor.toUpperCase()} is active`;
 }
 
 
@@ -2991,6 +3027,21 @@ function resetChat(){
   bubbles.clear();
   const log=$("chatLog");if(log)log.innerHTML='<div class="chat-empty">No messages yet. Say hi!</div>';
 }
+const reEsc=t=>t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+function mentionRe(names){
+  const list=[...new Set(names.filter(Boolean))].sort((a,b)=>b.length-a.length);
+  return list.length?new RegExp("(@(?:"+list.map(reEsc).join("|")+"))(?![A-Za-z0-9_])","gi"):null;
+}
+const chatNames=()=>[...((lastState&&lastState.players)||players).map(p=>p.name),spectatorName];
+/* Writes text into el with each @Name in blue. Text nodes only, so nothing is parsed as HTML. */
+function setChatText(el,text){
+  const re=mentionRe(chatNames());
+  (re?text.split(re):[text]).forEach((part,i)=>{
+    if(!part)return;
+    if(i%2){const b=document.createElement("span");b.className="ping";b.textContent=part;el.appendChild(b)}
+    else el.appendChild(document.createTextNode(part));
+  });
+}
 function placeBubble(el,id){
   const pos=seatPos[id],stage=$("tableStage");
   if(!pos||!stage)return;
@@ -3014,7 +3065,7 @@ function showBubble(id,text,mine){
   if(old){clearTimeout(old.t);old.el.remove()}
   const el=document.createElement("div");
   el.className="chat-bubble"+(mine?" mine":"");
-  el.textContent=text;
+  setChatText(el,text);
   layer.appendChild(el);
   placeBubble(el,id);
   const rec={el,t:setTimeout(()=>{
@@ -3033,7 +3084,7 @@ function receiveChat(m){
     const d=document.createElement("div");
     d.className="chat-msg"+(mine?" mine":"");
     const b=document.createElement("b");b.textContent=mine?"You":String(m.name||"Player");
-    const t=document.createElement("span");t.textContent=m.text;
+    const t=document.createElement("span");setChatText(t,m.text);
     d.appendChild(b);d.appendChild(t);
     if(m.img){const i=new Image();i.onload=()=>log.scrollTop=log.scrollHeight;i.src=m.img;d.appendChild(i)}log.appendChild(d);
     while(log.children.length>100)log.removeChild(log.firstChild);
@@ -3045,7 +3096,7 @@ function receiveChat(m){
 function hostChat(id,text,img){
   img=typeof img==="string"&&img.length<700000&&/^data:image\/(png|jpeg|gif|webp);base64,/.test(img)?img:undefined;
   if(!isHost||!roomStarted)return;
-  const p=players.find(x=>x.id===id);if(!p)return;
+  const p=players.find(x=>x.id===id)||(hostSpectating&&id===myPlayerId?{id,name:selectedName}:null);if(!p)return;
   text=String(text||"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,200);
   if(!text&&!img)return;
   const now=Date.now();
@@ -3054,6 +3105,7 @@ function hostChat(id,text,img){
   const m={type:"chat",id:p.id,name:p.name,text,img,t:now};
   for(const c of connections.values())send(c,m);
   receiveChat(m);
+  if(!p.bot&&text)botsAnswer(p,text);
 }
 function sendChat(text){
   text=String(text||"").trim().slice(0,200);
@@ -3061,6 +3113,55 @@ function sendChat(text){
   if(isHost)hostChat(myPlayerId,text);
   else{const c=connections.get(hostId);send(c,{type:"chat",text})}
 }
+/* @name menu: type @, then click a name or press Enter/Tab. */
+(()=>{
+  const input=$("chatInput"),menu=document.createElement("div");
+  menu.id="mentionMenu";menu.className="hidden";menu.setAttribute("role","listbox");
+  input.parentNode.before(menu);
+  let found=[],pick=0,start=0;
+  const close=()=>{found=[];menu.classList.add("hidden")};
+  const draw=()=>{
+    menu.textContent="";
+    found.forEach((n,i)=>{
+      const b=document.createElement("button");b.type="button";b.textContent="@"+n;
+      b.setAttribute("role","option");b.setAttribute("aria-selected",i===pick);
+      b.onpointerdown=e=>e.preventDefault(); /* keep the keyboard open and the caret in place */
+      b.onclick=()=>fill(n);
+      menu.appendChild(b);
+    });
+    menu.classList.toggle("hidden",!found.length);
+    menu.children[pick]?.scrollIntoView({block:"nearest"});
+  };
+  const fill=n=>{
+    const end=input.selectionStart,head=input.value.slice(0,start)+"@"+n+" ";
+    input.value=head+input.value.slice(end).replace(/^ /,"");
+    input.focus();input.setSelectionRange(head.length,head.length);close();
+  };
+  const update=()=>{
+    const m=input.value.slice(0,input.selectionStart).match(/(^|\s)@([^@]{0,16})$/);
+    if(!m)return close();
+    start=m.index+m[1].length;
+    const q=m[2].toLowerCase();
+    const others=((lastState&&lastState.players)||players).filter(p=>p.id!==myPlayerId).map(p=>p.name);
+    if(!isHost&&spectatorName)others.push(spectatorName);
+    /* a finished "@Name " must not reopen the menu for "Name 2", or Enter couldn't send */
+    const done=q.endsWith(" ")&&others.some(n=>n.toLowerCase()===q.trim());
+    found=done?[]:[...new Set(others)].filter(n=>n.toLowerCase().startsWith(q));
+    pick=0;draw();
+  };
+  input.addEventListener("input",update);
+  input.addEventListener("click",update);
+  input.addEventListener("keyup",e=>{if(["ArrowLeft","ArrowRight","Home","End"].includes(e.key))update()});
+  input.addEventListener("blur",close);
+  input.addEventListener("keydown",e=>{
+    if(!found.length||e.isComposing)return;
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){pick=(pick+(e.key==="ArrowDown"?1:found.length-1))%found.length;draw()}
+    else if(e.key==="Enter"||(e.key==="Tab"&&!e.shiftKey))fill(found[pick]);
+    else if(e.key==="Escape")close();
+    else return;
+    e.preventDefault();e.stopPropagation(); /* or Enter would also send the message */
+  });
+})();
 $("chatBtn").addEventListener("click",()=>{chatIsOpen()?closeChat():openChat()});
 $("chatClose").addEventListener("click",closeChat);
 $("chatSend").addEventListener("click",()=>{
@@ -3094,6 +3195,7 @@ document.querySelectorAll("[data-rules-tab]").forEach(btn=>{
   btn.addEventListener("click",()=>{
     const tab = btn.dataset.rulesTab;
     document.querySelectorAll("[data-rules-tab]").forEach(b=>b.classList.toggle("active", b===btn));
+    $("rulesTabRoom").classList.toggle("hidden", tab!=="room");
     $("rulesTabGeneral").classList.toggle("hidden", tab!=="general");
     $("rulesTabCustom").classList.toggle("hidden", tab!=="custom");
     $("rulesTabVariants").classList.toggle("hidden", tab!=="variants");
@@ -3154,9 +3256,10 @@ $("colorPicker").querySelectorAll("[data-color]").forEach(b=>b.addEventListener(
 $("selectAllBtn").addEventListener("click",()=>{selectAll=!selectAll;selectedCardIds=[];if(lastState)renderState(lastState)});
 $("takeStackBtn").addEventListener("click",()=>{selectedCardIds=[];sendHost({type:"takeStack"})});
 
+$("hostSpectate").onchange=e=>setSpectating(e.target.checked);
 document.querySelectorAll(".rules-box input, .rules-box select").forEach(el=>{
   el.addEventListener("change",()=>{
-    if(!isHost||roomStarted||el.id==="rSel")return;
+    if(!isHost||roomStarted||el.id==="rSel"||el.id==="hostSpectate")return;
     rules=readRulesFromUI();
     store("wonRules",rules);
     broadcastLobby();
@@ -3213,9 +3316,9 @@ function leave(){
   stopPingLoop();
   teardownNet();
   if(lateDestroy)setTimeout(()=>{try{lateDestroy.destroy()}catch(e){}},300);
-  isHost=false;myId=null;hostId=null;myPlayerId=null;connections.clear();players=[];game=null;
+  isHost=false;hostSpectating=false;spectatorName="";myId=null;hostId=null;myPlayerId=null;connections.clear();players=[];game=null;
   roomStarted=false;hasDrawn=false;drawnCardId=null;waitingForColor=false;selectedCardIds=[];pendingCardIds=null;pendingTargetColor=null;
-  prevTopId=null;prevDeckCount=null;prevHandIds=new Set();lastState=null;
+  prevTopId=null;prevDeckCount=null;prevHandIds=new Set();lastState=null;povId=null;
   resetChat();badge("OFFLINE");status("You left the room.");show("setup");
 }
 $("lobbyPlayers").addEventListener("click",e=>{
