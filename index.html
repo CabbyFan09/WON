@@ -249,11 +249,54 @@ body.spectating:not(.pov) #game .hand-header,body.spectating:not(.pov) #hand,bod
 #mentionMenu{max-height:148px;overflow-y:auto;border-top:1px solid #ffffff14;padding:4px;flex:0 0 auto}
 #mentionMenu button{display:block;width:100%;text-align:left;background:none;color:var(--text);padding:8px 10px;font-size:14px;transform:none}
 #mentionMenu button[aria-selected="true"],#mentionMenu button:hover{background:#5ab0ff30;color:#5ab0ff}
+
+/* v2.1 responsive game controls and activity history */
+.turn-order{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:8px 12px;border:1px solid #ffffff18;border-radius:12px;background:#ffffff08;color:var(--muted);font-size:12px;line-height:1.45}
+.turn-order-label{font-weight:900;letter-spacing:.55px;color:var(--muted);white-space:nowrap}
+.turn-order-player{color:var(--text);font-weight:650;overflow-wrap:anywhere}
+.turn-order-player.current{color:var(--gold);font-weight:950}
+.turn-order-arrow{color:var(--muted);opacity:.75}
+.event-log-panel{position:fixed;z-index:32;right:12px;top:112px;bottom:72px;width:min(300px,28vw);min-width:240px;display:flex;flex-direction:column;background:#141a28f5;border:1px solid #ffffff24;border-radius:14px;box-shadow:0 12px 36px #0009;backdrop-filter:blur(12px);transition:width .2s ease,min-width .2s ease}
+.event-log-panel.collapsed{width:42px;min-width:42px;overflow:hidden}
+.event-log-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px;border-bottom:1px solid #ffffff18;white-space:nowrap}
+.event-log-head strong{font-size:13px}.event-log-panel.collapsed .event-log-head strong{display:none}
+.event-log-entries{overflow:auto;padding:8px;display:flex;flex-direction:column;gap:7px;min-height:0}
+.event-log-panel.collapsed .event-log-entries{display:none}
+.event-log-entry{font-size:12px;line-height:1.4;padding:7px 8px;border-radius:8px;background:#ffffff0a;overflow-wrap:anywhere}
+.event-log-entry time{display:block;color:var(--muted);font-size:10px;margin-bottom:2px}
+/* Random swaps use a circular player selector; only the active name is highlighted. */
+.random-wheel-overlay{position:absolute;z-index:8;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;background:#080b12c9;border-radius:18px;backdrop-filter:blur(5px);color:#fff;text-align:center;padding:12px}
+.random-wheel-overlay.hidden{display:none}
+.random-wheel-wrap{position:relative;width:min(250px,54vw);aspect-ratio:1}
+.random-wheel{position:absolute;inset:0;border:2px solid #f5d76e;border-radius:50%;background:radial-gradient(circle,#152139 0 25%,#1c2a43 26% 100%);box-shadow:0 0 0 4px #111827,0 8px 28px #000a;overflow:visible}
+.random-wheel-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:#101827;border:3px solid #f5d76e;font-size:23px;box-shadow:0 3px 12px #0008;pointer-events:none}
+.random-wheel-label{position:absolute;left:50%;top:50%;width:fit-content;min-width:64px;max-width:100px;padding:7px 10px;transform-origin:center;font-size:11px;font-weight:900;color:#fff;background:#293955;border:1px solid #ffffff35;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;text-shadow:0 1px 3px #0008;transition:background .08s,border-color .08s,box-shadow .08s,color .08s;z-index:1}
+.random-wheel-label.active{color:#172033;background:#ffe27a;border-color:#fff;box-shadow:0 0 0 3px #ffe27a55,0 0 22px #ffe27a;z-index:3;text-shadow:none}
+.random-wheel-pointer{position:absolute;z-index:2;top:-8px;left:50%;transform:translateX(-50%);font-size:26px;color:#ffe27a;text-shadow:0 2px 5px #000}
+.random-wheel-overlay>strong{font-size:14px;text-shadow:0 2px 5px #000}
+@media(max-width:850px){.event-log-panel{top:auto;right:8px;bottom:76px;width:min(320px,calc(100vw - 16px));min-width:0;height:min(38vh,280px)}.event-log-panel.collapsed{width:42px;height:42px}.event-log-panel:not(.collapsed) .event-log-head{min-height:42px}}
+@media(max-width:560px){
+  header{gap:8px}main{padding-left:8px;padding-right:8px}.panel{padding:12px}
+  .rules-grid{grid-template-columns:1fr!important;gap:7px}.rule-item{min-width:0;padding:8px}
+  .table-stage{height:260px;min-width:0;overflow:visible;margin:10px 0 16px}
+  .table-center{transform:translate(-50%,-50%) scale(.86)}.seat{min-width:66px;max-width:108px;padding:5px 6px;overflow-wrap:anywhere}
+  .seat strong{font-size:10px}.seat .count{font-size:9px}.dir-label{transform:translate(-50%,-72px)}
+  .controls{display:flex;flex-wrap:wrap;gap:6px}.controls button{flex:1 1 calc(33.33% - 6px);min-width:0;padding:9px 6px;font-size:12px}
+  .hand-header{gap:5px;flex-wrap:wrap}.hand-header h2{flex:1 0 100%}
+  #hand{gap:5px;justify-content:center}.hand-card{width:clamp(39px,11vw,51px);height:clamp(60px,17vw,78px);font-size:15px}
+  #deckPanel{top:2vh;max-height:96vh;width:96vw;padding:10px}.drow{gap:4px;padding:5px}.drow .info{min-width:120px!important;flex:1 1 100%}
+  .add>*{min-width:calc(50% - 6px);font-size:12px}.swap-picker{padding:8px;gap:6px}.swap-picker button{flex:1 1 calc(50% - 6px);min-width:0}
+  .event-log-panel{bottom:80px;right:8px}.event-log-panel:not(.collapsed){height:min(42vh,300px)}
+  .random-wheel-wrap{width:min(210px,62vw)}.random-wheel-label{font-size:9px;min-width:54px;max-width:82px;padding:6px 8px}
+  #chatBtn{bottom:12px;right:12px}
+}
+@media(max-width:380px){.card{width:52px;height:78px}.hand-card{width:36px;height:56px}.seat{max-width:90px}.controls button{font-size:11px;padding:8px 4px}.game-top{gap:6px}.game-top .row{gap:4px!important}}
 </style>
 </head>
 <body>
-<!-- VERSION: any AI or person editing this file MUST increment the version number below with every change (2.0.9 -> 2.0.10 and so on). -->
-<div id="ver" style="position:fixed;right:6px;bottom:calc(2px + env(safe-area-inset-bottom,0px));z-index:30;font:600 10px system-ui;opacity:.55;pointer-events:none">v2.0.24</div>
+<!-- VERSION: For each new change, increment the 3rd version number by 1 (for example, 2.1.1 -> 2.1.2). -->
+<!-- MAJOR CHANGE: For major feature additions or substantial UI updates, increment the 2nd version number by 1 and reset the 3rd number to 0 (for example, 2.0.24 -> 2.1.0). -->
+<div id="ver" style="position:fixed;right:6px;bottom:calc(2px + env(safe-area-inset-bottom,0px));z-index:30;font:600 10px system-ui;opacity:.55;pointer-events:none">v2.1.4</div>
 <div id="turnLight" aria-hidden="true"></div>
 <header>
   <div class="logo">WON</div>
@@ -413,6 +456,12 @@ body.spectating:not(.pov) #game .hand-header,body.spectating:not(.pov) #hand,bod
         <label for="ruleSkipAll">Skip All card (Wild)<small>Everyone else is skipped, so you go again</small></label>
         <input id="ruleSkipAll" type="checkbox">
       </div>
+      <div class="rule-item"><label for="ruleSwapHand">Swap Hand (Wild)<small>Choose a player and exchange hands</small></label><input id="ruleSwapHand" type="checkbox"></div>
+      <div class="rule-item"><label for="ruleRandomSwapHand">Random Swap Hand (Wild)<small>A two-second selector highlights a random player</small></label><input id="ruleRandomSwapHand" type="checkbox"></div>
+      <div class="rule-item"><label for="ruleSwapPosition">Swap Position (Wild)<small>Choose a player and exchange turn positions</small></label><input id="ruleSwapPosition" type="checkbox"></div>
+      <div class="rule-item"><label for="ruleRandomSwapPosition">Random Swap Position (Wild)<small>A two-second selector highlights a random player</small></label><input id="ruleRandomSwapPosition" type="checkbox"></div>
+      <div class="rule-item"><label for="ruleReshuffle">Reshuffle card<small>Colored, two of each color; shuffle and redeal all active hands</small></label><input id="ruleReshuffle" type="checkbox"></div>
+      <div class="rule-item" id="rulePositionSwapBailWrap"><label for="rulePositionSwapBail">Position Swap counters +<small>Swap Position cards can pass the pending + chain to the chosen player</small></label><input id="rulePositionSwapBail" type="checkbox"></div>
     </div>
     <div class="bot-panel hidden" id="rulesTabBots">
     
@@ -444,11 +493,13 @@ body.spectating:not(.pov) #game .hand-header,body.spectating:not(.pov) #hand,bod
       <div id="turnLabel">Waiting...</div><div id="timerLabel" class="sub"></div>
     </div>
     <div class="row" style="flex:0 0 auto;gap:8px">
+      <button class="secondary" id="logBtn" type="button" style="flex:0 0 auto" title="Match history">History</button>
       <button class="secondary" id="chatBtn" type="button" style="flex:0 0 auto" title="Open chat (Enter)"><span class="chat-icon">💬</span><span class="chat-label"> Chat</span><span class="chat-badge hidden" id="chatBadge">0</span></button>
       <button class="secondary" id="leaveGameBtn" type="button" style="flex:0 0 auto">Leave game</button>
     </div>
   </div>
   <div class="rule-tags" id="activeRuleTags"></div>
+  <div id="turnOrderDisplay" class="turn-order hidden" aria-live="polite"></div>
 
   <div class="table-stage" id="tableStage">
     <svg class="direction-svg" id="directionSvg" viewBox="0 0 400 400" aria-hidden="true">
@@ -463,6 +514,7 @@ body.spectating:not(.pov) #game .hand-header,body.spectating:not(.pov) #hand,bod
     <div class="dir-label" id="dirLabel">↻ CLOCKWISE</div>
     <div class="seat-layer" id="seatLayer"></div>
     <div class="bubble-layer" id="bubbleLayer"></div>
+    <div class="random-wheel-overlay hidden" id="randomWheelOverlay"><div class="random-wheel-wrap"><div class="random-wheel-pointer">▼</div><div class="random-wheel" id="randomWheel"><span class="random-wheel-center">🎲</span></div></div><strong id="randomWheelStatus">Randomly choosing a player…</strong><button class="secondary small hidden" id="randomWheelSkip" type="button">Skip animation</button></div>
     <div class="table-center">
       <div class="pile"><small>DRAW PILE</small><button class="card back" id="drawPile" type="button"><span>WON</span></button></div>
       <div class="pile">
@@ -512,10 +564,14 @@ body.spectating:not(.pov) #game .hand-header,body.spectating:not(.pov) #hand,bod
   </div>
   <div id="hand"></div>
   <div class="log" id="gameLog">Have fun!</div>
+  <aside class="event-log-panel collapsed" id="eventLogPanel" aria-label="Match history">
+    <div class="event-log-head"><strong>Match history</strong><button class="secondary small" id="eventLogToggle" type="button">Expand</button></div>
+    <div class="event-log-entries" id="eventLogEntries"><div class="sub">Events will appear here.</div></div>
+  </aside>
 </section>
 </main>
 
-<div id="setPanel" class="panel modal hidden"><h2>Your settings</h2><label><input type="checkbox" id="optSfx"> Sound effects</label><label><input type="checkbox" id="optAnim"> Card animations</label><label><input type="checkbox" id="optStack"> Stack duplicate cards</label><label>Stack when your hand has at least <input type="number" id="optStackAt" min="2" max="10000" style="width:90px"> cards</label><label>UNO Flip hand shows<select id="optView"><option value="front">Front side only</option><option value="back">Back side only</option><option value="both">Both sides</option></select></label><label>Flip view buttons<select id="optBar"><option value="above">Above sort buttons</option><option value="below">Below sort buttons</option><option value="hide">Hidden</option></select></label><button id="setClose">Done</button></div>
+<div id="setPanel" class="panel modal hidden"><h2>Your settings</h2><label><input type="checkbox" id="optSfx"> Sound effects</label><label><input type="checkbox" id="optAnim"> Card animations</label><label><input type="checkbox" id="optTurnOrder" checked> Show turn order below rules</label><label><input type="checkbox" id="optStack"> Stack duplicate cards</label><label>Stack when your hand has at least <input type="number" id="optStackAt" min="2" max="10000" style="width:90px"> cards</label><label>UNO Flip hand shows<select id="optView"><option value="front">Front side only</option><option value="back">Back side only</option><option value="both">Both sides</option></select></label><label>Flip view buttons<select id="optBar"><option value="above">Above sort buttons</option><option value="below">Below sort buttons</option><option value="hide">Hidden</option></select></label><button id="setClose">Done</button></div>
 <div id="deckPanel" class="panel modal hidden"><button type="button" class="secondary small" id="dX" aria-label="Close" style="position:sticky;top:0;float:right;z-index:3">✕</button><h2>Deck editor <small id="dTotal"></small></h2>
 <div class="row"><select id="dPreset"></select><button class="small" id="dLoad">Load</button><button class="small danger" id="dDel">Delete</button></div>
 <div class="row" style="margin-top:6px"><button class="small" id="dSave">Save preset</button><button class="small" id="dRen">Rename</button><button class="small" id="dExp">Export</button><button class="small" id="dImp">Import</button><input type="file" id="dFile" accept=".json" class="hidden"></div>
@@ -538,7 +594,7 @@ body.spectating:not(.pov) #game .hand-header,body.spectating:not(.pov) #hand,bod
 const $ = id => document.getElementById(id);
 const COLORS = ["red","blue","green","yellow"];
 const COLOR_ORDER = {red:0, blue:1, green:2, yellow:3, pink:0, teal:1, orange:2, purple:3, wild:4};
-const VALUE_ORDER = {"0":0,"1":1,"2":2,"3":3,"4":4,"5":5,"6":6,"7":7,"8":8,"9":9,"Skip":10,"Reverse":11,"+1":11.5,"+2":12,"T+2":13,"Wild":14,"+4":15,"T+4":16,"DU":17,"E+2":18,"SA":19,"RS":20};
+const VALUE_ORDER = {"0":0,"1":1,"2":2,"3":3,"4":4,"5":5,"6":6,"7":7,"8":8,"9":9,"Skip":10,"Reverse":11,"+1":11.5,"+2":12,"T+2":13,"Wild":14,"+4":15,"T+4":16,"DU":17,"E+2":18,"SA":19,"RS":20,"SH":21,"RSH":22,"SP":23,"RSP":24,"RESH":25};
 const DEFAULT_RULES = {
   startCards: 7,
   maxPlayers: 4,
@@ -560,7 +616,7 @@ const DEFAULT_RULES = {
   drawUntilCard: false,
   everyonePlus2: false,
   skipAll: false,
-  reverseSkip: false, plusOne: false, plusFive: false, stackMade: true, emptyDeck: "reshuffle"
+  reverseSkip: false, plusOne: false, plusFive: false, swapHand:false, randomSwapHand:false, swapPosition:false, randomSwapPosition:false, reshuffle:false, positionSwapBail:false, stackMade: true, emptyDeck: "reshuffle"
 };
 
 let peer=null, isHost=false, myId=null, hostId=null, myPlayerId=null;
@@ -572,6 +628,8 @@ let selectAll=false;
 let pendingCardIds=null;
 let pendingTargetColor=null;
 let autoDrawInterval=null;
+const RANDOM_SWAP_ANIM_MS=2000;
+let randomSwapTimer=null, randomWheelInterval=null, lastWheelKey=null;
 let autoGen=0, lastRingKey=null;
 let pingInterval=null;
 let myPing=null;
@@ -646,12 +704,19 @@ const uid=()=>Math.random().toString(36).slice(2,10);
 const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const isNumberCard=v=>/^[0-9]$/.test(v);
 const isTargetPlus=v=>/(^|\|)T\+\d+$/.test(v);
+const isSwapHand=v=>v==="SH", isRandomSwapHand=v=>v==="RSH";
+const isSwapPosition=v=>v==="SP", isRandomSwapPosition=v=>v==="RSP";
+const isPositionSwap=v=>isSwapPosition(v)||isRandomSwapPosition(v);
+const isRandomSwap=v=>isRandomSwapHand(v)||isRandomSwapPosition(v);
+const isSwapActionCard=v=>isSwapHand(v)||isRandomSwapHand(v)||isPositionSwap(v);
+const needsColorChoice=v=>!isSwapActionCard(v);
+const isChosenPlayerCard=v=>isTargetPlus(v); /* Swap cards pick their target only after the card is played. */
 const isPlusCard=v=>plusValue(v)>0;
 const isActionOrWild=c=>!isNumberCard(c.value) || c.color==="wild";
 const plusValue=v=>Math.min(50,+(/(?:^|\|)[TW]?\+(\d+)$/.exec(v)?.[1]||0));
 const isEveryoneCard=v=>/(^|\|)E\+\d+$/.test(v);
 const everyoneAmount=v=>isEveryoneCard(v)?Math.min(50,+v.split("+").pop()):0;
-const CARD_NAMES={"+1":"Draw One","+5":"Draw Five","W+2":"Wild Draw Two","WDC":"Wild Draw Color","SE":"Skip Everyone","E+2":"Everyone +2","SA":"Skip All","RS":"Reverse Skip","DU":"Draw Until","T+2":"Target +2","T+4":"Target +4"};
+const CARD_NAMES={"+1":"Draw One","+5":"Draw Five","W+2":"Wild Draw Two","WDC":"Wild Draw Color","SE":"Skip Everyone","E+2":"Everyone +2","SA":"Skip All","RS":"Reverse Skip","DU":"Draw Until","T+2":"Target +2","T+4":"Target +4","SH":"Swap Hand","RSH":"Random Swap Hand","SP":"Swap Position","RSP":"Random Swap Position","RESH":"Reshuffle"};
 const cardName=v=>v.includes("|")?v.split("|")[0]:CARD_NAMES[v]||v.replace(/^T\+/,"Target +").replace(/^E\+/,"Everyone +");
 const DU_START_DELAY_MS=1000;   /* pause before a Draw Until victim starts drawing */
 const AUTO_DRAW_STEP_MS=500;    /* pause between each automatic draw */
@@ -662,6 +727,13 @@ function renderCardFace(value){
   if(value==="Wild") return "";
   if(value==="W+2")return "+2";
   value={SE:"SA",WDC:"DU"}[value]||value;
+  if(["SH","RSH","SP","RSP","RESH"].includes(value)){
+    /* A recognizable, high-contrast die rather than the old tiny square glyph. */
+    const dice=(x,y)=>`<g transform="translate(${x} ${y}) rotate(-12 5.5 5.5)" aria-hidden="true"><rect x="0.5" y="0.5" width="11" height="11" rx="2.1" fill="#fff" stroke="#202431" stroke-width="1.15"/><circle cx="3.1" cy="3.1" r="1.05" fill="#202431"/><circle cx="8.9" cy="3.1" r="1.05" fill="#202431"/><circle cx="6" cy="6" r="1.05" fill="#202431"/><circle cx="3.1" cy="8.9" r="1.05" fill="#202431"/><circle cx="8.9" cy="8.9" r="1.05" fill="#202431"/></g>`;
+    if(value==="SH"||value==="RSH")return `<svg class="card-icon wide" viewBox="0 0 40 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="${cardName(value)}"><rect x="2" y="7" width="10" height="13" rx="2"/><rect x="28" y="7" width="10" height="13" rx="2"/><path d="M13 10h13l-3-3m3 3-3 3M27 17H14l3-3m-3 3 3 3"/>${value==="RSH"?dice(14,1):'<path d="M16 5l4-3 4 3"/>'}</svg>`;
+    if(value==="SP"||value==="RSP")return `<svg class="card-icon wide" viewBox="0 0 40 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="${cardName(value)}"><circle cx="8" cy="6" r="3"/><circle cx="32" cy="6" r="3"/><circle cx="8" cy="21" r="3"/><circle cx="32" cy="21" r="3"/><path d="M12 7l16 12m0-12L12 19M24 16l4 3-1-5M16 10l-4-3 1 5"/>${value==="RSP"?dice(14,1):''}</svg>`;
+    return `<svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Reshuffle"><rect x="5" y="8" width="12" height="14" rx="1.8"/><path d="M8 5h12v14M3 7l3-3 3 3M3 7h6M21 17l-3 3-3-3M21 17h-6"/></svg>`;
+  }
   if(value==="Flip")return `<svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-label="Flip"><rect x="3" y="2" width="11" height="15" rx="2"/><rect x="10" y="7" width="11" height="15" rx="2" fill="currentColor"/></svg>`;
   if(value==="T+2") return "🎯+2";
   if(value==="T+4") return "🎯+4";
@@ -830,6 +902,11 @@ function addCustom(d,r){
   if(r.reverseSkip){
     for(let i=0;i<4;i++) d.push(card("wild","RS"));
   }
+  if(r.swapHand)for(let i=0;i<4;i++)d.push(card("wild","SH"));
+  if(r.randomSwapHand)for(let i=0;i<4;i++)d.push(card("wild","RSH"));
+  if(r.swapPosition)for(let i=0;i<4;i++)d.push(card("wild","SP"));
+  if(r.randomSwapPosition)for(let i=0;i<4;i++)d.push(card("wild","RSP"));
+  if(r.reshuffle)for(const c of COLORS)d.push(card(c,"RESH"),card(c,"RESH"));
 
 }
 function makeDeck(r = rules){
@@ -885,7 +962,13 @@ function readRulesFromUI(){
     everyonePlus2: !!($("ruleEveryonePlus2")&&$("ruleEveryonePlus2").checked),
     skipAll: !!($("ruleSkipAll")&&$("ruleSkipAll").checked),
     plusOne: $("rulePlusOne").checked, plusFive: $("rulePlusFive").checked, stackMade: $("ruleStackMade").checked,
-    reverseSkip: !!($("ruleReverseSkip")&&$("ruleReverseSkip").checked)
+    reverseSkip: !!($("ruleReverseSkip")&&$("ruleReverseSkip").checked),
+    swapHand:!!($("ruleSwapHand")&&$("ruleSwapHand").checked),
+    randomSwapHand:!!($("ruleRandomSwapHand")&&$("ruleRandomSwapHand").checked),
+    swapPosition:!!($("ruleSwapPosition")&&$("ruleSwapPosition").checked),
+    randomSwapPosition:!!($("ruleRandomSwapPosition")&&$("ruleRandomSwapPosition").checked),
+    reshuffle:!!($("ruleReshuffle")&&$("ruleReshuffle").checked),
+    positionSwapBail:!!($("rulePositionSwapBail")&&$("rulePositionSwapBail").checked)
   };
 }
 function syncRulesUI(){
@@ -918,6 +1001,14 @@ function syncRulesUI(){
   if($("ruleEveryonePlus2")) $("ruleEveryonePlus2").checked = !!rules.everyonePlus2;
   if($("ruleSkipAll")) $("ruleSkipAll").checked = !!rules.skipAll;
   if($("ruleReverseSkip")) $("ruleReverseSkip").checked = !!rules.reverseSkip;
+  if($("ruleSwapHand")) $("ruleSwapHand").checked=!!rules.swapHand;
+  if($("ruleRandomSwapHand")) $("ruleRandomSwapHand").checked=!!rules.randomSwapHand;
+  if($("ruleSwapPosition")) $("ruleSwapPosition").checked=!!rules.swapPosition;
+  if($("ruleRandomSwapPosition")) $("ruleRandomSwapPosition").checked=!!rules.randomSwapPosition;
+  if($("ruleReshuffle")) $("ruleReshuffle").checked=!!rules.reshuffle;
+  if($("rulePositionSwapBail")) $("rulePositionSwapBail").checked=!!rules.positionSwapBail;
+  const hasPositionSwap=!!(rules.swapPosition||rules.randomSwapPosition||(rules.deck||[]).some(r=>["SP","RSP"].includes(r?.[1])&&(+r?.[2]||0)>0));
+  if($("rulePositionSwapBailWrap")) $("rulePositionSwapBailWrap").classList.toggle("hidden",!hasPositionSwap);
 
   document.querySelectorAll(".rules-box input, .rules-box select").forEach(el => {
     el.disabled = !isHost || roomStarted;
@@ -948,6 +1039,9 @@ function renderRuleTags(r){
   if(r.everyonePlus2) tags.push("Everyone +2");
   if(r.skipAll) tags.push("Skip All");
   if(r.reverseSkip) tags.push("Reverse Skip");
+  if(r.swapHand)tags.push("Swap Hand");if(r.randomSwapHand)tags.push("Random Swap Hand");
+  if(r.swapPosition)tags.push("Swap Position");if(r.randomSwapPosition)tags.push("Random Swap Position");
+  if(r.reshuffle)tags.push("Reshuffle");if(r.positionSwapBail)tags.push("Position Swap counters +");
   if(r.plusOne) tags.push("+1 cards");
   if(r.plusFive) tags.push("+5 cards");
   if(r.unoPenalty) tags.push(`WON! +${r.unoPenaltyAmount||2}`);
@@ -1215,6 +1309,9 @@ function addConnection(conn){
         }
         if(game && game.pendingSwap && game.pendingSwap.playerId===oldId){
           game.pendingSwap.playerId = conn.peer;
+        }
+        if(game && game.pendingSwap && game.pendingSwap.randomTargetId===oldId){
+          game.pendingSwap.randomTargetId = conn.peer;
         }
         if(game && game.lastTargetBy === oldId) game.lastTargetBy = conn.peer;
         if(game && game.lastTargetedId === oldId) game.lastTargetedId = conn.peer;
@@ -1649,9 +1746,11 @@ function botBatch(p,c){
 function botTurn(){
   if(!isHost||!game||!game.active||game.autoDrawing)return;
   if(game.pendingSwap){
+    if(game.pendingSwap.random)return; /* the host's synchronized two-second highlight selector resolves this */
     const swapper=players.find(x=>x.id===game.pendingSwap.playerId);
     if(!swapper?.bot)return;
-    const target=players.filter(x=>x.id!==swapper.id&&!isFinished(x.id)).sort((a,b)=>a.hand.length-b.hand.length)[0];
+    const candidates=players.filter(x=>x.id!==swapper.id&&!isFinished(x.id)&&!x.disconnected);
+    const target=game.pendingSwap.kind==="hand"?candidates.sort((a,b)=>a.hand.length-b.hand.length)[0]:candidates[0];
     maybeBotSay(swapper,"swap");
     handleHostAction(swapper.id,{type:"swapTarget",targetId:target?.id||"none"});
     return;
@@ -1687,7 +1786,7 @@ function botTurn(){
       return score;
     };
     chosen=legal.map(c=>[rank(c),c]).sort((a,b)=>b[0]-a[0])[0][1];
-    if(isTargetPlus(chosen.value)||chosen.value==="T+2"||chosen.value==="T+4")target=threat?.id||null;
+    if(isChosenPlayerCard(chosen.value))target=threat?.id||null;
     const color=chosen.color==="wild"?botChooseColor(hand):undefined;
     const batch=botBatch(p,chosen);
     botTryCallUno(p,batch.length);
@@ -1744,6 +1843,8 @@ function observePublicDraw(playerId){
 function startGame(){
   if(!isHost||players.filter(p=>!p.disconnected).length<2||roomStarted)return;
   stopAutoDraw();
+  if(randomSwapTimer)clearTimeout(randomSwapTimer);randomSwapTimer=null;
+  if(randomWheelInterval)clearInterval(randomWheelInterval);randomWheelInterval=null;lastWheelKey=null;
   readBotOptions();
   stopBotTimers();
   rules=readRulesFromUI();
@@ -1772,8 +1873,9 @@ function startGame(){
     pendingTargetOriginId:null,
     pendingTargetDirection:1,
     pendingSwap:null,autoDrawing:false,winners:[],turnOwner:players[0].id,
-    rules:{...rules},lastMsg:`Game started! ${players[0].name}'s turn.`
+    rules:{...rules},eventLog:[],lastMsg:`Game started! ${players[0].name}'s turn.`
   };
+  addGameLog(`Game started with ${players.length} players.`);
   roomStarted=true;hasDrawn=false;drawnCardId=null;
   prevTopId=null;prevDeckCount=null;prevHandIds=new Set();selectedCardIds=[];lastState=null;
   players.forEach(p=>clearTimeout(p.dcTimer));
@@ -1789,7 +1891,7 @@ function startGame(){
 let turnKey=null,turnTimeout=null,turnEnds=0;
 function armTimer(){
   const secs=game.rules.turnTimer, who=game.pendingSwap?game.pendingSwap.playerId:current()?.id;
-  const key=secs&&game.active&&!game.autoDrawing?`${who}|${game.discard.length}|${!!game.pendingSwap}`:null;
+  const key=secs&&game.active&&!game.autoDrawing&&!game.pendingSwap?.random?`${who}|${game.discard.length}|${!!game.pendingSwap}`:null;
   if(key===turnKey)return;
   turnKey=key;clearTimeout(turnTimeout);turnEnds=0;
   if(!key)return;
@@ -1834,7 +1936,7 @@ function publicState(){
   if(voteKick&&!players.some(p=>p.id===voteKick.targetId&&p.disconnected))voteKick=null;
   return {
     left:turnEnds?turnEnds-Date.now():0, dark:!!game.dark, peek:game.deck.at(-1)?.alt||null,
-    players:players.map(p=>({id:p.id,name:p.name,count:p.hand.length,hand:p.hand,ping:p.id===myPlayerId?0:(playerPings[p.id]??null)})),
+    players:players.map(p=>({id:p.id,name:p.name,count:p.hand.length,hand:p.hand,bot:!!p.bot,ping:p.id===myPlayerId?0:(playerPings[p.id]??null)})),
     discard:game.discard.slice(-1),top:game.discard.at(-1),currentColor:game.currentColor,
     turn:game.turn,direction:game.direction,active:game.active,
     deckCount:game.deck.length,uno:game.uno,
@@ -1843,7 +1945,8 @@ function publicState(){
     lastTargetBy:game.lastTargetBy||null,
     lastTargetedId:game.lastTargetedId||null,
     prevTurnId:game.prevTurnId||null,
-    pendingSwap:game.pendingSwap||null,
+    pendingSwap:game.pendingSwap?{playerId:game.pendingSwap.playerId,kind:game.pendingSwap.kind||"hand",random:!!game.pendingSwap.random,allowSkip:!!game.pendingSwap.allowSkip,skipCount:game.pendingSwap.skipCount||0,cardLabel:game.pendingSwap.cardLabel||"Swap",bailout:!!game.pendingSwap.bailout,startedAt:game.pendingSwap.startedAt||0,wheelTargetId:game.pendingSwap.randomTargetId||null}:null,
+    eventLog:game.eventLog||[],
     autoDrawing:!!game.autoDrawing,
     winners:game.winners||[],
     stats:game.active?null:{secs:Math.round((Date.now()-startedAt)/1000),rows:players.map(p=>({name:p.name,place:(game.winners||[]).findIndex(w=>w.id===p.id)+1,left:p.hand.length,...p.st}))},
@@ -1882,6 +1985,12 @@ function broadcastState(){
 function current(){return players[game.turn]}
 function isFinished(playerId){
   return !!(game && game.winners && game.winners.some(w=>w.id===playerId));
+}
+function addGameLog(message){
+  if(!game||!message)return;
+  if(!Array.isArray(game.eventLog))game.eventLog=[];
+  game.eventLog.push({id:uid(),text:String(message),at:Date.now()});
+  if(game.eventLog.length>120)game.eventLog.splice(0,game.eventLog.length-120);
 }
 function recordWinnerIfEmpty(p){
   if(!game || !p || p.hand.length>0) return false;
@@ -1979,6 +2088,7 @@ function canStack(c){
 function canPlaySingle(c, player){
   const top=game.discard.at(-1);
   if(game.pendingDraw > 0){
+    if(isPositionSwap(c.value)&&game.rules.positionSwapBail)return true;
     if(!canStack(c)) return false;
     if(game.pendingTargetStack){
       return canStackOnTarget(c, player, game);
@@ -2029,7 +2139,12 @@ function drawOne(){
   }
   return game.deck.pop()||null;
 }
-function give(hand,n){for(let i=0;i<n;i++){const c=drawOne();if(!c)break;hand.push(c)}}
+function give(hand,n){
+  let got=0;
+  for(let i=0;i<n;i++){const c=drawOne();if(!c)break;hand.push(c);got++}
+  if(got){const owner=players.find(p=>p.hand===hand);addGameLog(`${owner?.name||"A player"} drew ${got} card${got===1?"":"s"}.`)}
+  return got;
+}
 function pickMostCommonColor(hand){
   const counts = Object.fromEntries(COLORS.map(c=>[c,0]));
   for(const c of hand){
@@ -2060,14 +2175,15 @@ function runAutoDraw(p,accept,onHit,label,startDelay=0){
   stopAutoDraw();
   const gen=++autoGen;
   game.autoDrawing=true;
-  let drawn=0;
+  let drawn=0,logged=false;
+  const logDraws=()=>{if(!logged&&drawn){addGameLog(`${p.name} drew ${drawn} cards.`);logged=true}};
   const step=()=>{
     if(gen!==autoGen)return false;
-    if(!game||!game.active||current().id!==p.id){stopAutoDraw();return false}
+    if(!game||!game.active||current().id!==p.id){logDraws();stopAutoDraw();return false}
     const c=++drawn>150?null:drawOne(); /* cap: a custom deck may never match */
-    if(!c){stopAutoDraw();nextTurn();game.lastMsg=`${p.name} couldn't draw any further. ${current().name}'s turn.`;broadcastState();return false}
+    if(!c){drawn--;logDraws();stopAutoDraw();nextTurn();game.lastMsg=`${p.name} couldn't draw any further. ${current().name}'s turn.`;broadcastState();return false}
     p.hand.push(c);hasDrawn=true;drawnCardId=c.id;playSfx("draw");
-    if(accept(c)){stopAutoDraw();onHit(c);return false}
+    if(accept(c)){logDraws();stopAutoDraw();onHit(c);return false}
     game.lastMsg=label;broadcastState();return true;
   };
   const begin=()=>{if(step()&&gen===autoGen)autoDrawInterval=setInterval(()=>{step()},AUTO_DRAW_STEP_MS)};
@@ -2084,6 +2200,66 @@ function startDrawUntilColor(t,color){
     broadcastState();
   },`${t.name} is drawing until ${color.toUpperCase()} (or Wild)...`,DU_START_DELAY_MS);
 }
+function reshuffleCurrentHands(){
+  const live=players.filter(pl=>!isFinished(pl.id));
+  if(!live.length)return 0;
+  const pool=shuffle(live.flatMap(pl=>pl.hand));
+  live.forEach(pl=>pl.hand=[]);
+  const first=Math.floor(Math.random()*live.length);
+  pool.forEach((c,i)=>live[(first+i)%live.length].hand.push(c));
+  live.forEach(pl=>{game.uno[pl.id]=false});
+  addGameLog(`Hands reshuffled and ${pool.length} cards redealt among ${live.length} players.`);
+  return pool.length;
+}
+function eligibleSwapTargets(actor){return players.filter(pl=>pl.id!==actor.id&&!isFinished(pl.id)&&!pl.disconnected)}
+function resolvePendingSwap(targetId){
+  if(!game?.pendingSwap)return false;
+  const pending=game.pendingSwap;
+  const actor=players.find(pl=>pl.id===pending.playerId);
+  let target=players.find(pl=>pl.id===targetId&&pl.id!==pending.playerId&&!isFinished(pl.id)&&!pl.disconnected);
+  if(!target&&pending.random){
+    const candidates=eligibleSwapTargets(actor||{id:pending.playerId});
+    target=candidates.length?candidates[Math.floor(Math.random()*candidates.length)]:null;
+  }
+  if(!actor||!target)return false;
+  if(randomSwapTimer)clearTimeout(randomSwapTimer);randomSwapTimer=null;
+  game.pendingSwap=null;lastWheelKey=null;
+  const kind=pending.kind||"hand";
+  if(kind==="position"){
+    const actorIndex=players.indexOf(actor),targetIndex=players.indexOf(target);
+    if(actorIndex<0||targetIndex<0)return false;
+    [players[actorIndex],players[targetIndex]]=[players[targetIndex],players[actorIndex]];
+    const wonActor=recordWinnerIfEmpty(actor);
+    if(wonActor&&checkEndCondition())return true;
+    if(pending.bailout){
+      /* The swapped-in player takes over the exact pending + response. */
+      game.turn=actorIndex;
+      if(game.pendingTargetStack){game.lastTargetedId=target.id;game.prevTurnId=game.lastTargetBy;}
+      else game.prevTurnId=actor.id;
+      hasDrawn=false;drawnCardId=null;
+      game.lastMsg=`${actor.name} swapped positions with ${target.name}. ${target.name} takes the +${game.pendingDraw} chain!`;
+      addGameLog(`${actor.name} passed the +${game.pendingDraw} chain to ${target.name} by swapping positions.`);
+    }else{
+      game.turn=targetIndex;
+      nextTurn(pending.skipCount||0);
+      game.lastMsg=`${actor.name} swapped turn positions with ${target.name}. ${current().name}'s turn.`;
+      addGameLog(`${actor.name} swapped turn positions with ${target.name}.`);
+    }
+  }else{
+    const tmp=actor.hand;actor.hand=target.hand;target.hand=tmp;
+    if(actor.hand.length!==1)game.uno[actor.id]=false;
+    if(target.hand.length!==1)game.uno[target.id]=false;
+    if(target.bot)botReact(target,"swap");
+    const wonA=recordWinnerIfEmpty(actor),wonT=recordWinnerIfEmpty(target);
+    if((wonA||wonT)&&checkEndCondition())return true;
+    nextTurn(pending.skipCount||0);
+    game.lastMsg=`${actor.name} swapped hands with ${target.name}. ${current().name}'s turn.`;
+    addGameLog(`${actor.name} swapped hands with ${target.name}.`);
+  }
+  playSfx("play");
+  broadcastState();
+  return true;
+}
 function executePlay(p, rawCards, chosenColor, targetId){
   const expectedNextPlayer = players[getNextActiveIdx(game.turn, game.direction)] || null;
   const targetChainAlreadyActive = !!game.pendingTargetStack;
@@ -2097,9 +2273,12 @@ function executePlay(p, rawCards, chosenColor, targetId){
   p.hand = p.hand.filter(x=>!idSet.has(x.id));
   if(p.st){p.st.played+=count;p.st.plus+=cardsToPlay.reduce((n,c)=>n+plusValue(c.value),0)}
   cardsToPlay.forEach(c=>game.discard.push(c));
+  addGameLog(`${p.name} played ${count>1?`${count} × `:""}${cardName(lastCard.value)}.`);
   hasDrawn=false; drawnCardId=null;
 
-  game.currentColor = hasWild ? (COLORS.includes(chosenColor) ? chosenColor : pickMostCommonColor(p.hand)) : lastCard.color;
+  game.currentColor = hasWild
+    ? (isSwapActionCard(lastCard.value) ? game.currentColor : (COLORS.includes(chosenColor) ? chosenColor : pickMostCommonColor(p.hand)))
+    : lastCard.color;
 
   if(lastCard.value==="Flip"&&count%2){
     game.deck.reverse();game.discard.reverse();
@@ -2125,6 +2304,40 @@ function executePlay(p, rawCards, chosenColor, targetId){
     return;
   }
 
+  const swapCard=isSwapActionCard(lastCard.value);
+  if(swapCard){
+    const kind=(isPositionSwap(lastCard.value)?"position":"hand");
+    const random=isRandomSwap(lastCard.value);
+    const bailout=kind==="position"&&game.pendingDraw>0&&!!game.rules.positionSwapBail;
+    const candidates=eligibleSwapTargets(p);
+    if(!candidates.length){
+      addGameLog(`${p.name} had nobody else to swap with.`);
+      const won=recordWinnerIfEmpty(p);if(won&&checkEndCondition())return;
+      nextTurn(0);game.lastMsg=`${p.name} played ${cardName(lastCard.value)}, but there was nobody else to swap with. ${current().name}'s turn.`;broadcastState();return;
+    }
+    const pending={playerId:p.id,kind,random,allowSkip:!random&&count>=2,skipCount:0,cardLabel:count>1?`${count}× ${cardName(lastCard.value)}`:cardName(lastCard.value),bailout,startedAt:Date.now()};
+    if(random)pending.randomTargetId=candidates[Math.floor(Math.random()*candidates.length)].id;
+    game.pendingSwap=pending;
+    if(bailout)addGameLog(`${p.name} used a position swap to redirect the pending + chain.`);
+    game.lastMsg=random?`${p.name} played ${pending.cardLabel}! The wheel is choosing someone to swap ${kind==="hand"?"hands":"positions"} with...`:`${p.name} played ${pending.cardLabel}! Choose someone to swap ${kind==="hand"?"hands":"positions"} with.`;
+    if(random){
+      if(randomSwapTimer)clearTimeout(randomSwapTimer);
+      const wheelStartedAt=pending.startedAt;
+      randomSwapTimer=setTimeout(()=>{
+        const activeSwap=game?.pendingSwap;
+        if(activeSwap?.random&&activeSwap.startedAt===wheelStartedAt)resolvePendingSwap(activeSwap.randomTargetId);
+      },RANDOM_SWAP_ANIM_MS);
+    }
+    broadcastState();return;
+  }
+  if(lastCard.value==="RESH"){
+    reshuffleCurrentHands();
+    for(const pl of players)if(!isFinished(pl.id))recordWinnerIfEmpty(pl);
+    if(checkEndCondition())return;
+    nextTurn(0);
+    game.lastMsg=`${p.name} played Reshuffle! Everyone's hands were shuffled and redealt. ${current().name}'s turn.`;
+    broadcastState();return;
+  }
   let skip = 0, stayOnTurn = false, targetNote = "", skippedPlayer = null;
   if(lastCard.value==="Skip"){
     skip = count;
@@ -2240,10 +2453,11 @@ function executePlay(p, rawCards, chosenColor, targetId){
     const allowSkip = count >= 2;
     const playedLabel = count>1 ? `${count}× 7` : "7";
     game.pendingSwap = {
-      playerId: p.id,
+      playerId: p.id,kind:"hand",random:false,
       allowSkip,
       skipCount: skip,
-      cardLabel: playedLabel
+      cardLabel: playedLabel,
+      startedAt:Date.now()
     };
     game.lastMsg = `${p.name} played ${playedLabel}! Choose someone to swap hands with${allowSkip?" (or Do Nothing)":""}.`;
     broadcastState();
@@ -2282,12 +2496,25 @@ function startAutoDraw(p){
   runAutoDraw(p,c=>canPlaySingle(c,p),c=>{
     game.lastMsg=`${p.name} drew ${c.value} and played it automatically!`;
     const autoColor=c.color==="wild"?pickMostCommonColor(p.hand.filter(x=>x.id!==c.id)):undefined;
-    const autoTarget=isTargetPlus(c.value)?players[getNextActiveIdx(game.turn,game.direction)].id:undefined;
+    const autoTarget=isChosenPlayerCard(c.value)?players[getNextActiveIdx(game.turn,game.direction)].id:undefined;
     executePlay(p,[c],autoColor,autoTarget);
   },`${p.name} is drawing until playable...`);
 }
 function handleHostAction(id,a){
   if(!game||!game.active||!a)return;
+  /* Any human in the room (including a host spectator) may skip a bot's random-swap animation. */
+  if(a.type==="skipRandomSwap"){
+    const pending=game.pendingSwap;
+    const actor=pending&&players.find(x=>x.id===pending.playerId);
+    const requester=players.find(x=>x.id===id);
+    const isHumanRequester=!!requester&&!requester.bot;
+    const isHostSpectator=!!(hostSpectating&&id===myPlayerId);
+    if(!pending?.random||!actor)return;
+    if(actor.bot){
+      if(!isHumanRequester&&!isHostSpectator)return;
+    }else if(id!==actor.id)return;
+    resolvePendingSwap(pending.randomTargetId);return;
+  }
   const p=players.find(x=>x.id===id)||(hostSpectating&&id===myPlayerId&&a.type==="voteKick"?{}:null);if(!p)return;
   if(a.type==="uno"){
     if(isFinished(id))return;
@@ -2319,35 +2546,18 @@ function handleHostAction(id,a){
     }return;
   }
   if(a.type==="swapTarget"){
-    if(!game.pendingSwap || game.pendingSwap.playerId !== id) return;
-    const { allowSkip, skipCount, cardLabel } = game.pendingSwap;
-    if(a.targetId === "none"){
-      if(!allowSkip) return;
-      game.pendingSwap = null;
-      const justWon = recordWinnerIfEmpty(p);
-      if(justWon && checkEndCondition()) return;
-      nextTurn(skipCount||0);
-      game.lastMsg = `${p.name} played ${cardLabel} and chose not to swap.${justWon?` ${p.name} finished (#${game.winners.length})!`:""} ${current().name}'s turn.`;
-      playSfx("pass");
-      broadcastState();
-      return;
+    const pending=game.pendingSwap;
+    if(!pending||pending.random||pending.playerId!==id)return;
+    if(a.targetId==="none"){
+      if(!pending.allowSkip||pending.bailout)return;
+      game.pendingSwap=null;
+      const justWon=recordWinnerIfEmpty(p);
+      if(justWon&&checkEndCondition())return;
+      nextTurn(pending.skipCount||0);
+      game.lastMsg=`${p.name} played ${pending.cardLabel} and chose not to swap. ${current().name}'s turn.`;
+      addGameLog(`${p.name} chose not to swap.`);playSfx("pass");broadcastState();return;
     }
-    const target = players.find(x=>x.id===a.targetId && x.id!==id && !isFinished(x.id));
-    if(!target) return;
-    const tmp = p.hand;
-    p.hand = target.hand;
-    target.hand = tmp;
-    if(target.bot)botReact(target,"swap");
-    if(target.hand.length!==1) game.uno[target.id]=false;
-    game.pendingSwap = null;
-    playSfx("play");
-    const wonP = recordWinnerIfEmpty(p);
-    const wonT = recordWinnerIfEmpty(target);
-    if((wonP || wonT) && checkEndCondition()) return;
-    nextTurn(skipCount||0);
-    game.lastMsg = `${p.name} swapped hands with ${target.name}! ${current().name}'s turn.`;
-    broadcastState();
-    return;
+    resolvePendingSwap(a.targetId);return;
   }
   if(game.pendingSwap) return;
   if(game.autoDrawing) return;
@@ -2386,6 +2596,7 @@ function handleHostAction(id,a){
     const c=drawOne();
     if(!c){nextTurn();game.lastMsg=`Draw pile is empty. ${p.name} passed. ${current().name}'s turn.`;broadcastState();return}
     p.hand.push(c);hasDrawn=true;drawnCardId=c.id;
+    addGameLog(`${p.name} drew 1 card.`);
     game.lastMsg=p.name+" drew a card.";
     broadcastState();return;
   }
@@ -2393,6 +2604,7 @@ function handleHostAction(id,a){
     if(!hasDrawn && !game.rules.allowVoluntaryPass && game.pendingDraw>0)return;
     const passedVoluntarily = !hasDrawn;
     nextTurn();
+    if(passedVoluntarily)addGameLog(`${p.name} passed.`);
     game.lastMsg=passedVoluntarily?`${p.name} passed. ${current().name}'s turn.`:`${current().name}'s turn.`;
     broadcastState();return;
   }
@@ -2404,8 +2616,9 @@ function handleHostAction(id,a){
     if(rawCards.length!==uniqueIds.length)return;
     if(hasDrawn && !(rawCards.length===1 && rawCards[0].id===drawnCardId))return;
     if(!canPlayBatch(rawCards, p))return;
-    const hasWild=rawCards.some(c=>c.color==="wild");
-    if(hasWild && !COLORS.includes(a.color))return;
+    /* Swap-action wilds do not ask for a color; only require a selection for wilds that use one. */
+    const requiresChosenColor=rawCards.some(c=>c.color==="wild"&&needsColorChoice(c.value));
+    if(requiresChosenColor && !COLORS.includes(a.color))return;
     executePlay(p, rawCards, a.color, a.targetId);
   }
 }
@@ -2465,6 +2678,7 @@ function resolveVoteKick(){
 
 function finishGame(text){
   stopAutoDraw();
+  if(randomSwapTimer)clearTimeout(randomSwapTimer);randomSwapTimer=null;lastWheelKey=null;
   if(botUnoCatchTimer)clearTimeout(botUnoCatchTimer);
   botUnoCatchTimer=null;
   game.pendingTargetReturnId=null;game.pendingTargetOriginId=null;
@@ -2476,6 +2690,7 @@ function finishGame(text){
 }
 function endHostGame(reason){
   stopAutoDraw();
+  if(randomSwapTimer)clearTimeout(randomSwapTimer);randomSwapTimer=null;lastWheelKey=null;
   if(isHost){for(const c of connections.values())send(c,{type:"ended",reason});}
   setMessage(reason);game=null;roomStarted=false;badge("ROOM ENDED");
 }
@@ -2554,6 +2769,76 @@ function renderCircleSeats(s){
   repositionBubbles();
 }
 
+function renderTurnOrder(s){
+  const el=$("turnOrderDisplay");
+  if(!el)return;
+  if(prefs.showTurnOrder===false||!s?.active||!Array.isArray(s.players)||!s.players.length){
+    el.classList.add("hidden");
+    return;
+  }
+  /* Player array indexes are the actual table seats. Do not rotate this list
+     around the current player or reverse it with the play direction. */
+  const currentIndex=Number.isInteger(s.turn)?s.turn:-1;
+  el.innerHTML=`<span class="turn-order-label">TABLE POSITIONS</span>${s.players.map((player,index)=>`<span class="turn-order-player ${index===currentIndex?'current':''}">${index+1}. ${index===currentIndex?'▶ ':''}${escapeHtml(player.name)}${player.id===s.you?' (you)':''}</span>`).join('<span class="turn-order-arrow" aria-hidden="true">·</span>')}`;
+  el.classList.remove("hidden");
+}
+function renderEventLog(s){
+  const panel=$("eventLogPanel"),list=$("eventLogEntries");
+  if(!panel||!list)return;
+  const atBottom=list.scrollHeight-list.scrollTop-list.clientHeight<36;
+  const entries=s.eventLog||[];
+  const html=entries.map(e=>`<div class="event-log-entry"><time>${new Date(e.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</time>${escapeHtml(e.text)}</div>`).join("");
+  if(list.dataset.last!==String(entries.at(-1)?.id||"")){
+    list.innerHTML=html||'<div class="sub">Events will appear here.</div>';
+    list.dataset.last=String(entries.at(-1)?.id||"");
+    if(atBottom)list.scrollTop=list.scrollHeight;
+  }
+}
+function renderRandomWheel(s,pending){
+  const overlay=$("randomWheelOverlay"),wheel=$("randomWheel");
+  if(!overlay||!wheel)return;
+  if(!pending?.random||!s.active){
+    overlay.classList.add("hidden");
+    if(randomWheelInterval)clearInterval(randomWheelInterval);
+    randomWheelInterval=null;lastWheelKey=null;return;
+  }
+  const actor=s.players.find(x=>x.id===pending.playerId);
+  const others=s.players.filter(x=>x.id!==pending.playerId&&!(s.winners||[]).some(w=>w.id===x.id)&&!(s.disconnectedIds||[]).includes(x.id));
+  if(!others.length){overlay.classList.add("hidden");if(randomWheelInterval)clearInterval(randomWheelInterval);randomWheelInterval=null;return}
+  const key=`${pending.startedAt}|${pending.playerId}|${pending.wheelTargetId}|${others.map(x=>x.id).join(",")}`;
+  if(key!==lastWheelKey){
+    if(randomWheelInterval)clearInterval(randomWheelInterval);
+    randomWheelInterval=null;
+    const slice=360/others.length;
+    const radius=Math.round((wheel.clientWidth||250)*(others.length>=6?.42:.37));
+    const labelMax=Math.max(44,Math.min(100,Math.floor((2*Math.PI*radius/others.length)*.78)));
+    const labelMin=Math.min(64,labelMax);
+    wheel.innerHTML='<span class="random-wheel-center">🎲</span>'+others.map((p,i)=>{
+      const angle=i*slice-90;
+      return `<span class="random-wheel-label" data-wheel-player="${escapeHtml(p.id)}" style="min-width:${labelMin}px;max-width:${labelMax}px;transform:translate(-50%,-50%) rotate(${angle}deg) translateY(-${radius}px) rotate(${-angle}deg)">${escapeHtml(p.name.slice(0,14))}</span>`;
+    }).join("");
+    lastWheelKey=key;
+  }
+  const targetIndex=Math.max(0,others.findIndex(x=>x.id===pending.wheelTargetId));
+  const steps=Math.max(12,Math.min(24,others.length*4));
+  const updateHighlight=()=>{
+    const elapsed=Math.max(0,Date.now()-(pending.startedAt||Date.now()));
+    const progress=Math.min(1,elapsed/RANDOM_SWAP_ANIM_MS);
+    const eased=1-Math.pow(1-progress,2.2);
+    const step=Math.min(steps-1,Math.floor(eased*steps));
+    const offset=(steps-1-step)%others.length;
+    const currentIndex=(targetIndex-offset+others.length)%others.length;
+    const activeId=others[currentIndex]?.id;
+    wheel.querySelectorAll(".random-wheel-label").forEach(el=>el.classList.toggle("active",el.dataset.wheelPlayer===activeId));
+  };
+  updateHighlight();
+  if(!randomWheelInterval)randomWheelInterval=setInterval(updateHighlight,45);
+  const noun=pending.kind==="position"?"positions":"hands";
+  $("randomWheelStatus").textContent=`${actor?.name||"A player"} is randomly swapping ${noun}…`;
+  const skip=$("randomWheelSkip");
+  if(skip){const maySkip=!!(pending.playerId===s.you||actor?.bot);skip.classList.toggle("hidden",!maySkip)}
+  overlay.classList.remove("hidden");
+}
 function showTargetPicker(s){
   const tp = $("targetPicker");
   if(!tp) return;
@@ -2564,9 +2849,13 @@ function showTargetPicker(s){
     tp.classList.add("hidden");
     return;
   }
-  const btns = others.map(p=>`<button type="button" class="small" data-target="${p.id}">Target ${escapeHtml(p.name)} (${p.count})</button>`).join("");
+  const mine=s.players.find(p=>p.id===s.you)?.hand||[];
+  const selected=cardsById(mine,pendingCardIds||[]);
+  const value=selected.at(-1)?.value;
+  const action=isSwapHand(value)?"swap hands with":isSwapPosition(value)?"swap turn positions with":"target with +";
+  const btns = others.map(p=>`<button type="button" class="small" data-target="${p.id}">${action.startsWith("target")?"Target":"Choose"} ${escapeHtml(p.name)} (${p.count})</button>`).join("");
   const cancelBtn = `<button type="button" class="secondary small" id="cancelTargetBtn">Cancel</button>`;
-  tp.innerHTML = `<div class="swap-title">Pick a player to target with +:</div>${btns}${cancelBtn}`;
+  tp.innerHTML = `<div class="swap-title">Pick a player to ${action}:</div>${btns}${cancelBtn}`;
   tp.classList.remove("hidden");
   tp.querySelectorAll("[data-target]").forEach(btn=>{
     btn.addEventListener("click",()=>{
@@ -2625,6 +2914,8 @@ function renderState(s){
   const pendingSwap=s.pendingSwap||null;
   const autoDrawing=!!s.autoDrawing;
   const isSwapMine = !!(pendingSwap && pendingSwap.playerId === s.you);
+  renderEventLog(s);
+  renderRandomWheel(s,pendingSwap);
   const me=s.players.findIndex(p=>p.id===s.you);
   if(!s.watching||!s.players.some(p=>p.id===povId))povId=null;
   const viewed=povId?s.players.find(p=>p.id===povId):null;
@@ -2647,7 +2938,8 @@ function renderState(s){
   if(!s.active){
     $("turnLabel").textContent="GAME OVER";
   }else if(pendingSwap){
-    $("turnLabel").textContent = isSwapMine ? "CHOOSE A PLAYER TO SWAP HANDS WITH" : `WAITING FOR ${s.players.find(p=>p.id===pendingSwap.playerId)?.name || "PLAYER"} TO SWAP...`;
+    const noun=pendingSwap.kind==="position"?"POSITIONS":"HANDS";
+    $("turnLabel").textContent = pendingSwap.random ? "RANDOM SWAP IN PROGRESS..." : isSwapMine ? `CHOOSE A PLAYER TO SWAP ${noun} WITH` : `WAITING FOR ${s.players.find(p=>p.id===pendingSwap.playerId)?.name || "PLAYER"} TO SWAP...`;
   }else if(autoDrawing){
     $("turnLabel").textContent = "AUTO-DRAWING...";
   }else{
@@ -2655,6 +2947,7 @@ function renderState(s){
   }
   if(s.message) setMessage(s.message);
   renderRuleTags(activeRules);
+  renderTurnOrder(s);
   renderCircleSeats(s);
   updatePingBadge();
 
@@ -2696,20 +2989,18 @@ function renderState(s){
 
   const swapEl = $("swapPicker");
   if(swapEl){
-    if(isSwapMine && s.active){
-      const others = s.players.filter(p=>p.id!==s.you && !(s.winners||[]).some(w=>w.id===p.id));
-      const btns = others.map(p=>`<button type="button" class="small" data-swap="${p.id}">Swap with ${escapeHtml(p.name)} (${p.count})</button>`).join("");
-      const skipBtn = pendingSwap.allowSkip ? `<button type="button" class="secondary small" data-swap="none">Do Nothing (Skip Swap)</button>` : "";
-      swapEl.innerHTML = `<div class="swap-title">You played ${escapeHtml(pendingSwap.cardLabel)}! Pick a player to swap hands with:</div>${btns}${skipBtn}`;
+    if(isSwapMine && s.active && !pendingSwap?.random){
+      const others=s.players.filter(p=>p.id!==s.you&&!(s.winners||[]).some(w=>w.id===p.id)&&!(s.disconnectedIds||[]).includes(p.id));
+      const kind=pendingSwap.kind==="position"?"positions":"hands";
+      const btns=others.map(p=>`<button type="button" class="small" data-swap="${p.id}">Swap ${kind} with ${escapeHtml(p.name)} (${p.count})</button>`).join("");
+      const skipBtn=pendingSwap.allowSkip&&!pendingSwap.bailout?`<button type="button" class="secondary small" data-swap="none">Do Nothing (Skip Swap)</button>`:"";
+      swapEl.innerHTML=`<div class="swap-title">You played ${escapeHtml(pendingSwap.cardLabel)}! Pick someone to swap ${kind} with:</div>${btns}${skipBtn}`;
       swapEl.classList.remove("hidden");
-      swapEl.querySelectorAll("[data-swap]").forEach(btn=>{
-        btn.addEventListener("click",()=>{
-          sendHost({type:"swapTarget", targetId: btn.dataset.swap});
-        });
-      });
-    }else{
-      swapEl.classList.add("hidden");
-    }
+      swapEl.querySelectorAll("[data-swap]").forEach(btn=>btn.addEventListener("click",()=>sendHost({type:"swapTarget",targetId:btn.dataset.swap})));
+    }else if(pendingSwap?.random){
+      swapEl.innerHTML=`<div class="swap-title">The selector is cycling through players. The result will apply automatically.</div>`;
+      swapEl.classList.remove("hidden");
+    }else swapEl.classList.add("hidden");
   }
 
   $("drawPile").disabled=!isMyTurn||myDrawn||waitingForColor||pendingDraw>0||!!pendingSwap||autoDrawing;
@@ -2843,8 +3134,8 @@ function renderState(s){
     const all=selectAll&&myHand.length>=20;
     waitingForColor=false;$("colorPicker").classList.add("hidden");const tpk=$("targetPicker");if(tpk)tpk.classList.add("hidden");pendingCardIds=null;pendingTargetColor=null;
     if(!multiAllowed){
-      const isTarget = isTargetPlus(c.value);
-      if(c.color==="wild"){
+      const isTarget = isChosenPlayerCard(c.value);
+      if(c.color==="wild"&&needsColorChoice(c.value)){
         pendingCardIds=[c.id];
         pendingTargetColor=null;
         waitingForColor=true;
@@ -2936,6 +3227,11 @@ function cardInfo(color,value){
   else if(value==="E+2") desc="Pick a color. Every other player draws 2 cards right away.";
   else if(value==="SA") desc="Pick a color. Everyone else is skipped, so you play again.";
   else if(value==="RS") desc="Pick a color. Reverses the direction, then skips the next player in the new direction.";
+  else if(value==="SH")desc="Choose a player to exchange hands with. This card does not change the active color.";
+  else if(value==="RSH")desc="A two-second circular selector highlights players until it lands on someone to exchange hands with. The animation can be skipped. The active color stays the same.";
+  else if(value==="SP")desc="Choose a player to exchange turn positions with. With the optional rule enabled, this can redirect a pending + chain. The active color stays the same.";
+  else if(value==="RSP")desc="A two-second circular selector highlights players until it lands on someone to exchange turn positions with. With the optional rule enabled, this can redirect a pending + chain. The active color stays the same.";
+  else if(value==="RESH")desc="Shuffle all active players' current hands together and deal the cards back out as evenly as possible.";
   if(["+1","+5"].includes(value)&&R.stackPlus)desc+=" Stacks with other + cards.";
   return {title,desc};
 }
@@ -3217,8 +3513,8 @@ $("playSelectedBtn").addEventListener("click",()=>{
   const meIdx = lastState.players.findIndex(p=>p.id===lastState.you);
   const myHand = meIdx>=0 ? (lastState.players[meIdx].hand||[]) : [];
   const chosenCards = cardsById(myHand,selectedCardIds);
-  const anyWild = chosenCards.some(c=>c.color==="wild");
-  const anyTarget = chosenCards.some(c=>isTargetPlus(c.value));
+  const anyWild = chosenCards.some(c=>c.color==="wild"&&needsColorChoice(c.value));
+  const anyTarget = chosenCards.some(c=>isChosenPlayerCard(c.value));
   if(anyWild){
     pendingCardIds=[...selectedCardIds];
     pendingTargetColor=null;
@@ -3242,7 +3538,7 @@ $("colorPicker").querySelectorAll("[data-color]").forEach(b=>b.addEventListener(
   const meIdx = lastState.players.findIndex(p=>p.id===lastState.you);
   const myHand = meIdx>=0 ? (lastState.players[meIdx].hand||[]) : [];
   const chosenCards = cardsById(myHand,pendingCardIds);
-  const anyTarget = chosenCards.some(c=>isTargetPlus(c.value));
+  const anyTarget = chosenCards.some(c=>isChosenPlayerCard(c.value));
   waitingForColor=false;
   $("colorPicker").classList.add("hidden");
   if(anyTarget){
@@ -3301,6 +3597,10 @@ $("unoBtn").addEventListener("click",()=>{sendHost({type:"uno"})});
 $("catchUnoBtn").addEventListener("click",()=>{const tid=$("catchUnoBtn").dataset.targetId;if(tid)sendHost({type:"catchUno",targetId:tid})});
 $("voteYesBtn").addEventListener("click",()=>{if(lastState&&lastState.voteKick)sendHost({type:"voteKick",targetId:lastState.voteKick.targetId,vote:"yes"})});
 $("voteNoBtn").addEventListener("click",()=>{if(lastState&&lastState.voteKick)sendHost({type:"voteKick",targetId:lastState.voteKick.targetId,vote:"no"})});
+function toggleEventLog(){const panel=$("eventLogPanel");if(!panel)return;panel.classList.toggle("collapsed");$("eventLogToggle").textContent=panel.classList.contains("collapsed")?"Expand":"Collapse"}
+$("logBtn").addEventListener("click",()=>{const panel=$("eventLogPanel");if(panel.classList.contains("collapsed"))toggleEventLog();else{panel.classList.add("collapsed");$("eventLogToggle").textContent="Expand"}});
+$("eventLogToggle").addEventListener("click",toggleEventLog);
+$("randomWheelSkip").addEventListener("click",()=>sendHost({type:"skipRandomSwap"}));
 
 function leave(){
   session++;
@@ -3318,6 +3618,8 @@ function leave(){
   if(lateDestroy)setTimeout(()=>{try{lateDestroy.destroy()}catch(e){}},300);
   isHost=false;hostSpectating=false;spectatorName="";myId=null;hostId=null;myPlayerId=null;connections.clear();players=[];game=null;
   roomStarted=false;hasDrawn=false;drawnCardId=null;waitingForColor=false;selectedCardIds=[];pendingCardIds=null;pendingTargetColor=null;
+  if(randomSwapTimer)clearTimeout(randomSwapTimer);randomSwapTimer=null;lastWheelKey=null;
+  $("eventLogPanel")?.classList.add("collapsed");
   prevTopId=null;prevDeckCount=null;prevHandIds=new Set();lastState=null;povId=null;
   resetChat();badge("OFFLINE");status("You left the room.");show("setup");
 }
@@ -3362,13 +3664,15 @@ const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){alert
 const saveName=v=>{try{localStorage.setItem("wonName",JSON.stringify(v.trim().slice(0,16)))}catch(e){}};
 $("playerName").value=String(load("wonName",$("playerName").value)).slice(0,16);
 $("playerName").addEventListener("input",e=>saveName(e.target.value));
-const prefs=load("wonPrefs",{sfx:true,anim:true});
-function applyPrefs(){sfxMuted=!prefs.sfx;document.body.classList.toggle("noanim",!prefs.anim);$("optSfx").checked=prefs.sfx;$("optAnim").checked=prefs.anim}
+const prefs=load("wonPrefs",{sfx:true,anim:true,showTurnOrder:true});
+if(typeof prefs.showTurnOrder!=="boolean")prefs.showTurnOrder=true;
+function applyPrefs(){sfxMuted=!prefs.sfx;document.body.classList.toggle("noanim",!prefs.anim);$("optSfx").checked=prefs.sfx;$("optAnim").checked=prefs.anim;$("optTurnOrder").checked=prefs.showTurnOrder!==false}
 $("optStack").checked=prefs.stack!==false;
 $("optStackAt").value=stackAt();
 $("optStackAt").onchange=e=>{prefs.stackAt=parseInt(e.target.value,10)||100;e.target.value=stackAt();store("wonPrefs",prefs);if(lastState)renderState(lastState)};
 $("optStack").onchange=e=>{prefs.stack=e.target.checked;store("wonPrefs",prefs);if(lastState)renderState(lastState)};
 for(const [id,k] of [["optSfx","sfx"],["optAnim","anim"]])$(id).onchange=e=>{prefs[k]=e.target.checked;store("wonPrefs",prefs);applyPrefs()};
+$("optTurnOrder").onchange=e=>{prefs.showTurnOrder=e.target.checked;store("wonPrefs",prefs);if(lastState&&roomStarted)renderState(lastState);else $("turnOrderDisplay").classList.toggle("hidden",!prefs.showTurnOrder)};
 $("setBtn").onclick=()=>$("setPanel").classList.toggle("hidden");
 $("setClose").onclick=()=>$("setPanel").classList.add("hidden");
 applyPrefs();
@@ -3473,7 +3777,8 @@ $("chatInput").addEventListener("paste",e=>{const f=e.clipboardData.files[0];if(
 
 /* ===== Deck editor ===== */
 const DCOL=["red","blue","green","yellow","wild"];
-const clean=a=>(Array.isArray(a)?a:[]).slice(0,200).map(r=>[DCOL.includes(r?.[0])?r[0]:"wild",String(r?.[1]??"").trim().slice(0,16),Math.min(50,Math.max(0,parseInt(r?.[2],10)||0)),["y","n"].includes(r?.[3])?r[3]:"",r?.[4]==="x"?"x":""]).filter(r=>r[1]&&r[2]);
+const ALWAYS_WILD=new Set(["SH","RSH","SP","RSP"]);
+const clean=a=>(Array.isArray(a)?a:[]).slice(0,200).map(r=>[ALWAYS_WILD.has(String(r?.[1]??""))?"wild":(DCOL.includes(r?.[0])?r[0]:"wild"),String(r?.[1]??"").trim().slice(0,16),Math.min(50,Math.max(0,parseInt(r?.[2],10)||0)),["y","n"].includes(r?.[3])?r[3]:"",r?.[4]==="x"?"x":""]).filter(r=>r[1]&&r[2]);
 let presets=load("wonPresets",{});
 let rows=[];
 const DESC=(c,v)=>cardInfo(c,v).desc||"Custom card: no special power. Matches by color or name.";
@@ -3511,17 +3816,19 @@ const picked=()=>{
   const amt=Math.min(50,Math.max(1,parseInt($("aAmt").value,10)||1));
   if(v.endsWith("+"))v+=amt;
   else if(!v){const n=$("aName").value.replace(/\|/g,"").trim(),t=$("aType").value;v=n&&t?`${n}|${t}${amt}`:n}
-  return [$("aCol").value,v];
+  const color=ALWAYS_WILD.has(v)?"wild":$("aCol").value;
+  return [color,v];
 };
 function preview(){
   const own=!$("aVal").value;
   $("aName").classList.toggle("hidden",!own);$("aType").classList.toggle("hidden",!own);
   $("aAmt").classList.toggle("hidden",!($("aVal").value.endsWith("+")||own&&$("aType").value));
   const [c,v]=picked();
+  $("aCol").disabled=ALWAYS_WILD.has(v);
   $("aStack").classList.toggle("hidden",!plusValue(v));
   $("aPrev").innerHTML=v?face(c,v)+info(c,v):"Type a name for your card.";
 }
-$("aVal").onchange=()=>{if(["Wild","DU","SA","RS"].includes($("aVal").value))$("aCol").value="wild";preview()};
+$("aVal").onchange=()=>{if(["Wild","DU","SA","RS","SH","RSH","SP","RSP"].includes($("aVal").value))$("aCol").value="wild";preview()};
 $("aCol").onchange=$("aName").oninput=$("aType").onchange=$("aAmt").oninput=preview;
 $("dAdd").onclick=()=>{
   const [c,v]=picked(),n=Math.min(50,Math.max(1,parseInt($("aQty").value,10)||1));
