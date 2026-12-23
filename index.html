@@ -239,7 +239,7 @@ body:not(.noanim) .hand-card.anim-draw{animation:flashDraw .5s cubic-bezier(.22,
 </head>
 <body>
 <!-- VERSION: any AI or person editing this file MUST increment the version number below with every change (2.0.9 -> 2.0.10 and so on). -->
-<div id="ver" style="position:fixed;right:6px;bottom:calc(2px + env(safe-area-inset-bottom,0px));z-index:30;font:600 10px system-ui;opacity:.55;pointer-events:none">v2.0.11</div>
+<div id="ver" style="position:fixed;right:6px;bottom:calc(2px + env(safe-area-inset-bottom,0px));z-index:30;font:600 10px system-ui;opacity:.55;pointer-events:none">v2.0.14</div>
 <div id="turnLight" aria-hidden="true"></div>
 <header>
   <div class="logo">WON</div>
@@ -295,6 +295,7 @@ body:not(.noanim) .hand-card.anim-draw{animation:flashDraw .5s cubic-bezier(.22,
 
     <div class="rules-grid" id="rulesTabGeneral">
 <div class="rule-item"><label>Turn timer (seconds)<small>0 = off. Draws a card when time runs out</small></label><input id="ruleTimer" type="number" min="0" max="300" value="15"></div>
+<div class="rule-item"><label for="ruleEmptyDeck">Empty draw pile<small>What happens when it runs out</small></label><select id="ruleEmptyDeck"><option value="reshuffle">Reshuffle discard</option><option value="infinite">Infinite deck</option><option value="pass">Pass</option></select></div>
 <div class="rule-item"><label>Deck<small id="deckHint">Standard</small></label><button type="button" class="small" id="deckBtn">Edit deck</button></div>
 
       <div class="rule-item">
@@ -478,6 +479,7 @@ body:not(.noanim) .hand-card.anim-draw{animation:flashDraw .5s cubic-bezier(.22,
   </div>
   <div class="controls">
     <button id="playSelectedBtn" type="button" class="hidden">Play selected</button>
+    <button id="selectAllBtn" type="button" class="secondary hidden" aria-pressed="false">Select all: off</button>
     <button id="drawBtn" type="button">Draw card</button>
     <button id="takeStackBtn" type="button" class="danger hidden">Take +0</button>
     <button class="secondary" id="passBtn" type="button">End turn</button>
@@ -539,7 +541,7 @@ const DEFAULT_RULES = {
   drawUntilCard: false,
   everyonePlus2: false,
   skipAll: false,
-  reverseSkip: false, plusOne: false, plusFive: false, stackMade: true
+  reverseSkip: false, plusOne: false, plusFive: false, stackMade: true, emptyDeck: "reshuffle"
 };
 
 let peer=null, isHost=false, myId=null, hostId=null, myPlayerId=null;
@@ -547,6 +549,7 @@ let connections=new Map(), players=[], game=null, hasDrawn=false, drawnCardId=nu
 let roomStarted=false, waitingForColor=false, lastMessage="", selectedName="";
 let rules={...DEFAULT_RULES};
 let selectedCardIds=[];
+let selectAll=false;
 let pendingCardIds=null;
 let pendingTargetColor=null;
 let autoDrawInterval=null;
@@ -841,7 +844,7 @@ function readRulesFromUI(){
   const sc=$("ruleStartCards"), mp=$("ruleMaxPlayers"), upa=$("ruleUnoPenaltyAmount"), ec=$("ruleEndCondition"), tx=$("ruleTopX"), t2m=$("ruleTargetPlus2Mode");
   const endVal = ec ? ec.value : "first";
   return {
-    variant:$("ruleVariant").value, turnTimer:Math.min(300,Math.max(0,parseInt($("ruleTimer").value,10)||0)), deck:rules.deck||null,
+    emptyDeck:$("ruleEmptyDeck").value, variant:$("ruleVariant").value, turnTimer:Math.min(300,Math.max(0,parseInt($("ruleTimer").value,10)||0)), deck:rules.deck||null,
     startCards: Math.min(15, Math.max(3, parseInt(sc&&sc.value,10)||7)),
     maxPlayers: Math.min(8, Math.max(2, parseInt(mp&&mp.value,10)||4)),
     allowDuplicates: !!($("ruleAllowDuplicates")&&$("ruleAllowDuplicates").checked),
@@ -867,7 +870,7 @@ function readRulesFromUI(){
   };
 }
 function syncRulesUI(){
-  $("rulePlusFive").checked=!!rules.plusFive;$("ruleStackMade").checked=!!rules.stackMade;
+  $("ruleEmptyDeck").value=rules.emptyDeck||"reshuffle";$("rulePlusFive").checked=!!rules.plusFive;$("ruleStackMade").checked=!!rules.stackMade;
   document.querySelectorAll("#rPresets button").forEach(b=>b.disabled=!isHost||roomStarted);
   $("ruleFalseWon").value=rules.falseWon??2;
   $("rulePlusOne").checked=!!rules.plusOne;
@@ -909,6 +912,7 @@ function renderRuleTags(r){
   const el=$("activeRuleTags");if(!el)return;
   const tags=[];
   tags.push(`${r.startCards} start`);
+  if(r.emptyDeck==="infinite")tags.push("Infinite deck");if(r.emptyDeck==="pass")tags.push("Pass when pile empty");
   if(r.variant==="flip")tags.push("UNO Flip");else if(r.deck)tags.push("Custom deck");
   if(r.turnTimer)tags.push(`${r.turnTimer}s timer`);
   if(r.allowDuplicates) tags.push("Duplicates OK");
@@ -1392,6 +1396,7 @@ function changeMyName(){
   const next=String($("lobbyNameInput")?.value||"").trim().slice(0,16);
   if(!next){status("Enter a name first.");return}
   selectedName=next;
+  saveName(next);$("playerName").value=next;
   if(joinCtx) joinCtx.name=next;
   if(isHost){
     const me=players.find(p=>p.id===myPlayerId);
@@ -1542,8 +1547,8 @@ function botReact(bot,kind){
   const chance=kind==="win"?1:kind==="catch"?(bot.difficulty==="hard"?1:bot.difficulty==="normal"?.9:.78):(base[bot.difficulty]||base.normal);
   if(Math.random()<chance)botSay(bot,kind);
 }
-function botTryCallUno(bot){
-  if(!bot?.bot||!game||!game.active||current()?.id!==bot.id||bot.hand.length!==2||game.uno[bot.id])return false;
+function botTryCallUno(bot,playing=1){
+  if(!bot?.bot||!game||!game.active||current()?.id!==bot.id||bot.hand.length-playing!==1||game.uno[bot.id])return false;
   const chances={easy:.72,normal:.9,hard:1};
   if(Math.random()>=(chances[bot.difficulty]??chances.normal))return false;
   // Use the same validated action as a human so the public WON indicator stays in sync.
@@ -1569,7 +1574,7 @@ function scheduleBotUnoCatch(){
         const chances={easy:.85,normal:.96,hard:1};
         if(Math.random()>=(chances[bot.difficulty]??chances.normal))continue;
         const amount=Math.min(10,Math.max(1,game.rules.unoPenaltyAmount||2));
-        for(let i=0;i<amount;i++)target.hand.push(drawOne());
+        give(target.hand,amount);
         game.uno[target.id]=false;
         game.lastMsg=`${bot.name} caught ${target.name} not calling WON! ${target.name} draws +${amount}!`;
         playSfx("catch");
@@ -1587,6 +1592,26 @@ function botThreatTarget(bot){
 function botChooseColor(hand){
   const counts=Object.fromEntries(COLORS.map(c=>[c,hand.filter(x=>x.color===c).length]));
   return COLORS.slice().sort((a,b)=>counts[b]-counts[a])[0]||game.currentColor||"red";
+}
+/* Which cards a bot plays together with c. The first stays legal; the last sets the color. */
+function botBatch(p,c){
+  const R=game.rules;
+  if(p.difficulty==="easy"&&Math.random()<0.5)return [c];
+  const mates=p.hand.filter(o=>o.id!==c.id&&o.value===c.value);
+  const sameColor=R.allowDuplicates?mates.filter(o=>o.color===c.color):[];
+  const sameNumber=R.allowSameNumber&&c.color!=="wild"?mates.filter(o=>o.color!=="wild"):[];
+  let batch=[c,...(sameNumber.length>sameColor.length?sameNumber:sameColor)];
+  const left=p.hand.length-batch.length;
+  if(left>0){
+    if(c.color==="wild"&&left>1&&!isPlusCard(c.value))return [c]; /* save spare wilds */
+    if(R.zeroSeven&&(c.value==="0"||c.value==="7"))return [c]; /* don't shrink a hand that's about to move */
+    if(c.value==="Flip"&&batch.length%2===0)batch.pop(); /* an even number of Flips cancels out */
+  }
+  /* end on the color the bot holds most of afterwards */
+  const ids=new Set(batch.map(x=>x.id)),rest=p.hand.filter(x=>!ids.has(x.id));
+  const n=x=>rest.filter(y=>y.color===x.color).length;
+  batch=[c,...batch.slice(1).sort((a,b)=>n(a)-n(b))];
+  return canPlayBatch(batch,p)?batch:[c];
 }
 function botTurn(){
   if(!isHost||!game||!game.active||game.autoDrawing)return;
@@ -1623,14 +1648,16 @@ function botTurn(){
       if(threat&&threat.hand.length<=2&&difficulty!=="easy"&&(c.value==="Skip"||c.value==="Reverse"||c.value==="RS"||isPlusCard(c.value)))score+=10;
       if(difficulty==="easy")score+=Math.random()*5;
       if(difficulty==="normal")score+=Math.random()*2;
+      if(difficulty!=="easy"){const k=botBatch(p,c).length;score+=(k-1)*2.5+(k===p.hand.length?100:0)}
       return score;
     };
     chosen=legal.slice().sort((a,b)=>rank(b)-rank(a))[0];
     if(isTargetPlus(chosen.value)||chosen.value==="T+2"||chosen.value==="T+4")target=threat?.id||null;
     const color=chosen.color==="wild"?botChooseColor(hand):undefined;
-    botTryCallUno(p);
+    const batch=botBatch(p,chosen);
+    botTryCallUno(p,batch.length);
     maybeBotSay(p,"play");
-    handleHostAction(p.id,{type:"play",cardIds:[chosen.id],color,targetId:target});
+    handleHostAction(p.id,{type:"play",cardIds:batch.map(c=>c.id),color,targetId:target});
   }else if(game.pendingDraw>0){
     handleHostAction(p.id,{type:"takeStack"});
   }else{
@@ -1737,7 +1764,7 @@ function armTimer(){
     if(g.pendingSwap)handleHostAction(who,{type:"swapTarget",targetId:players.find(x=>x.id!==who&&!isFinished(x.id))?.id||"none"});
     else if(g.pendingDraw>0)handleHostAction(who,{type:"takeStack"});
     else{
-      if(!hasDrawn){p.hand.push(drawOne())}
+      if(!hasDrawn){give(p.hand,1)}
       nextTurn();g.lastMsg=`Time ran out for ${p.name}. ${current().name}'s turn.`;broadcastState();
     }
   },secs*1000);
@@ -1749,7 +1776,7 @@ function judgeWon(){
   const n=game.rules.falseWon;
   if(!game.active||!p||p.id===now||!game.uno[p.id]||p.hand.length<2)return;
   game.uno[p.id]=false;
-  for(let i=0;i<n;i++)p.hand.push(drawOne());
+  give(p.hand,n);
   if(n)game.lastMsg=`${p.name} called WON! without getting to one card and draws +${n}. ${current().name}'s turn.`;
 }
 let startedAt=0;
@@ -1946,13 +1973,23 @@ function canPlayBatch(cards, player){
   if(first.color!=="wild" && game.rules.allowSameNumber) return true;
   return false;
 }
-function drawOne(){
-  if(game.deck.length===0&&game.discard.length>1){
-    const top=game.discard.pop();game.deck=game.discard;game.discard=[top];
-    for(let i=game.deck.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[game.deck[i],game.deck[j]]=[game.deck[j],game.deck[i]]}
-  }
-  return game.deck.pop()||card("wild","Wild");
+function freshDeck(){
+  const d=makeDeck(game.rules);
+  if(game.dark)d.forEach(flipCard);
+  setSide(!!game.dark);
+  return d;
 }
+/* Returns null only when nothing can be drawn ("pass" rule). */
+function drawOne(){
+  if(!game.deck.length){
+    const mode=game.rules.emptyDeck||"reshuffle";
+    if(mode==="pass")return null;
+    if(mode==="reshuffle"&&game.discard.length>1){const top=game.discard.pop();game.deck=shuffle(game.discard);game.discard=[top]}
+    else game.deck=freshDeck(); /* infinite, or every card is in someone's hand */
+  }
+  return game.deck.pop()||null;
+}
+function give(hand,n){for(let i=0;i<n;i++){const c=drawOne();if(!c)break;hand.push(c)}}
 function pickMostCommonColor(hand){
   const counts = Object.fromEntries(COLORS.map(c=>[c,0]));
   for(const c of hand){
@@ -1983,10 +2020,12 @@ function runAutoDraw(p,accept,onHit,label,startDelay=0){
   stopAutoDraw();
   const gen=++autoGen;
   game.autoDrawing=true;
+  let drawn=0;
   const step=()=>{
     if(gen!==autoGen)return false;
     if(!game||!game.active||current().id!==p.id){stopAutoDraw();return false}
-    const c=drawOne();
+    const c=++drawn>150?null:drawOne(); /* cap: a custom deck may never match */
+    if(!c){stopAutoDraw();nextTurn();game.lastMsg=`${p.name} couldn't draw any further. ${current().name}'s turn.`;broadcastState();return false}
     p.hand.push(c);hasDrawn=true;drawnCardId=c.id;playSfx("draw");
     if(accept(c)){stopAutoDraw();onHit(c);return false}
     game.lastMsg=label;broadcastState();return true;
@@ -2032,7 +2071,7 @@ function executePlay(p, rawCards, chosenColor, targetId){
     if(recordWinnerIfEmpty(p)&&checkEndCondition())return;
     nextTurn(0);const v=current(),col=game.currentColor;
     game.lastMsg=`${v.name} draws until ${col.toUpperCase()} and loses the turn.`;
-    runAutoDraw(v,c=>c.color===col||game.deck.length+game.discard.length<=1,()=>{nextTurn();broadcastState()},game.lastMsg,DU_START_DELAY_MS);
+    runAutoDraw(v,c=>c.color===col,()=>{nextTurn();broadcastState()},game.lastMsg,DU_START_DELAY_MS);
     broadcastState();return;
   }
   if(lastCard.value === "DU"){
@@ -2076,7 +2115,7 @@ function executePlay(p, rawCards, chosenColor, targetId){
   if(isEveryoneCard(lastCard.value)){
     const each = everyoneAmount(lastCard.value) * count;
     for(const v of players.filter(x=>x.id!==p.id && !isFinished(x.id))){
-      for(let i=0;i<each;i++) v.hand.push(drawOne());
+      give(v.hand,each);
       game.uno[v.id] = false;
     }
     everyoneNote = ` Everyone else draws ${each}!`;
@@ -2127,7 +2166,7 @@ function executePlay(p, rawCards, chosenColor, targetId){
         ? (players.find(x=>x.id===targetId && x.id!==p.id && !isFinished(x.id)) || players[getNextActiveIdx(game.turn, game.direction)])
         : players[getNextActiveIdx(game.turn, game.direction)];
       targetedPlusPlayer = target;
-      for(let i=0;i<plusAdded;i++) target.hand.push(drawOne());
+      give(target.hand,plusAdded);
       if(hasTarget){
         game.uno[target.id] = false;
         // Targeted penalties resolve immediately; the normal next player after the
@@ -2218,7 +2257,7 @@ function handleHostAction(id,a){
     const target = players.find(x=>x.id===a.targetId);
     if(target && target.hand.length===1 && !game.uno[target.id] && game.rules.unoPenalty){
       const amt = Math.min(10, Math.max(1, game.rules.unoPenaltyAmount || 2));
-      for(let i=0;i<amt;i++) target.hand.push(drawOne());
+      give(target.hand,amt);
       game.uno[target.id]=false;
       game.lastMsg=`${p.name} caught ${target.name} not calling WON! ${target.name} draws +${amt}!`;
       playSfx("catch");
@@ -2274,7 +2313,7 @@ function handleHostAction(id,a){
     if(game.pendingDraw<=0)return;
     if(p.bot)botReact(p,"stack");
     const amt=game.pendingDraw;
-    for(let i=0;i<amt;i++) p.hand.push(drawOne());
+    give(p.hand,amt);
     const wasTargetChain=!!game.pendingTargetStack;
     game.pendingDraw=0;
     game.pendingTargetStack=false;
@@ -2300,7 +2339,9 @@ function handleHostAction(id,a){
       startAutoDraw(p);
       return;
     }
-    const c=drawOne();p.hand.push(c);hasDrawn=true;drawnCardId=c.id;
+    const c=drawOne();
+    if(!c){nextTurn();game.lastMsg=`Draw pile is empty. ${p.name} passed. ${current().name}'s turn.`;broadcastState();return}
+    p.hand.push(c);hasDrawn=true;drawnCardId=c.id;
     game.lastMsg=p.name+" drew a card.";
     broadcastState();return;
   }
@@ -2480,6 +2521,7 @@ function renderState(s){
   const prev=lastState;
   const oldPile=$("discardCard").cloneNode(true), rects={};
   document.querySelectorAll("#hand [data-card]").forEach(e=>rects[e.dataset.card]=e.getBoundingClientRect());
+  const oldFaces=new Map([...document.querySelectorAll("#hand [data-card]"),$("drawPile")].map(e=>[e.dataset.card||"deck",[e.className,e.innerHTML]]));
   if(prev!==s)deadline=s.left?Date.now()+s.left:0;
   setSide(s.dark);
   document.querySelectorAll(".colorbtn").forEach((b,i)=>{b.dataset.color=COLORS[i];b.className="colorbtn "+COLORS[i];b.ariaLabel=COLORS[i]});
@@ -2577,6 +2619,7 @@ function renderState(s){
 
   $("drawPile").disabled=!isMyTurn||myDrawn||waitingForColor||pendingDraw>0||!!pendingSwap||autoDrawing;
   $("drawBtn").disabled=!isMyTurn||myDrawn||pendingDraw>0||!!pendingSwap||autoDrawing;
+  $("drawBtn").textContent=activeRules.emptyDeck==="pass"&&!s.deckCount?"Pass (pile empty)":"Draw card";
   const canPass = isMyTurn && !pendingSwap && !autoDrawing && (myDrawn || !!activeRules.allowVoluntaryPass);
   $("passBtn").disabled=!canPass;
   $("unoBtn").disabled=!s.active||(s.winners||[]).some(w=>w.id===s.you);
@@ -2617,6 +2660,10 @@ function renderState(s){
     takeBtn.classList.add("hidden");
   }
 
+  const allBtn=$("selectAllBtn");
+  allBtn.classList.toggle("hidden",!(multiAllowed&&myHand.length>=20));
+  allBtn.textContent=`Select all: ${selectAll?"on":"off"}`;
+  allBtn.setAttribute("aria-pressed",selectAll);
   const playSelBtn=$("playSelectedBtn");
   if(multiAllowed && selectedCardIds.length>0 && isMyTurn && !pendingSwap && !autoDrawing){
     playSelBtn.textContent=`Play selected (${selectedCardIds.length})`;
@@ -2686,7 +2733,11 @@ function renderState(s){
       sendHost({type:"play",cardIds:[c.id]});
       return;
     }
-    if(selectedCardIds.includes(c.id)){
+    if(selectAll&&myHand.length>=20&&!(hasDrawn&&c.id===drawnCardId)){
+      /* the clicked card goes last, so its color ends up on top */
+      const group=myHand.filter(o=>o.id!==c.id&&o.value===c.value&&((o.color===c.color&&activeRules.allowDuplicates)||(c.color!=="wild"&&o.color!=="wild"&&activeRules.allowSameNumber)));
+      selectedCardIds=selectedCardIds.includes(c.id)?[]:[...group.map(o=>o.id),c.id];
+    }else if(selectedCardIds.includes(c.id)){
       selectedCardIds=selectedCardIds.filter(id=>id!==c.id);
     }else if(selectedCardIds.length===0){
       selectedCardIds=[c.id];
@@ -2710,6 +2761,7 @@ function renderState(s){
   }
   $("drawPile").innerHTML=s.peek?`<span>WON</span><i class="${s.peek.color}">${renderCardFace(s.peek.value)||"W"}</i>`:"<span>WON</span>";
   if(prev&&prev!==s)animate(prev,s,oldPile,rects);
+  if(prev&&prev.dark!==s.dark&&prefs.anim)flipCards(oldFaces,oldPile);
   $("gameLog").textContent=`${s.players.length} players · ${s.deckCount} cards in draw pile · ${s.currentColor.toUpperCase()} is active`;
 }
 
@@ -2994,6 +3046,7 @@ $("colorPicker").querySelectorAll("[data-color]").forEach(b=>b.addEventListener(
   sendHost({type:"play",cardIds:pendingCardIds,color});
   pendingCardIds=null;selectedCardIds=[];pendingTargetColor=null;
 }));
+$("selectAllBtn").addEventListener("click",()=>{selectAll=!selectAll;selectedCardIds=[];if(lastState)renderState(lastState)});
 $("takeStackBtn").addEventListener("click",()=>{selectedCardIds=[];sendHost({type:"takeStack"})});
 
 document.querySelectorAll(".rules-box input, .rules-box select").forEach(el=>{
@@ -3086,6 +3139,10 @@ try{
 /* ===== Settings ===== */
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){alert("This browser blocked saving.")}};
+/* Remember the player's name between visits. */
+const saveName=v=>{try{localStorage.setItem("wonName",JSON.stringify(v.trim().slice(0,16)))}catch(e){}};
+$("playerName").value=String(load("wonName",$("playerName").value)).slice(0,16);
+$("playerName").addEventListener("input",e=>saveName(e.target.value));
 const prefs=load("wonPrefs",{sfx:true,anim:true});
 function applyPrefs(){sfxMuted=!prefs.sfx;document.body.classList.toggle("noanim",!prefs.anim);$("optSfx").checked=prefs.sfx;$("optAnim").checked=prefs.anim}
 for(const [id,k] of [["optSfx","sfx"],["optAnim","anim"]])$(id).onchange=e=>{prefs[k]=e.target.checked;store("wonPrefs",prefs);applyPrefs()};
@@ -3135,6 +3192,21 @@ function burst(el,color,plus){
     fx(`left:${x}px;top:${y-70}px`,[{transform:"scale(2.2)",opacity:0},{transform:"scale(1)",opacity:1,offset:.25},{transform:"translateY(-40px)",opacity:0}],900,"fx-text","+"+plus);
     document.querySelector(".table-stage")?.animate([0,-7,7,-4,4,0].map(v=>({translate:v+"px"})),{duration:320});
   }
+}
+/* UNO Flip: turn each card edge-on showing its old face, swap, then open the new face. */
+function flipCards(oldFaces,oldPile){
+  const list=[[$("discardCard"),[oldPile.className,oldPile.innerHTML]],[$("drawPile"),oldFaces.get("deck")]];
+  document.querySelectorAll("#hand [data-card]").forEach(e=>list.push([e,oldFaces.get(e.dataset.card)]));
+  list.forEach(([el,old],i)=>{
+    if(!old)return;
+    const cls=el.className,html=el.innerHTML,delay=Math.min(i,16)*35;
+    el.className=old[0].replace(/\banim-\S+/g,"");el.innerHTML=old[1];
+    const a=el.animate([{rotate:"y 0deg",scale:1},{rotate:"y 90deg",scale:1.15}],{duration:220,delay,easing:"ease-in",fill:"forwards"});
+    a.onfinish=a.oncancel=()=>{
+      el.className=cls.replace(/\banim-\S+/g,"");el.innerHTML=html;a.onfinish=a.oncancel=null;a.cancel();
+      el.animate([{rotate:"y -90deg",scale:1.15},{rotate:"y 0deg",scale:1}],{duration:260,easing:"ease-out"});
+    };
+  });
 }
 function animate(prev,s,oldPile,rects){
   if(!prefs.anim)return;
