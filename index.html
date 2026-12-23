@@ -81,6 +81,7 @@ input:focus,select:focus{border-color:var(--gold)}
 .seat.active{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset,0 0 18px #ffd84d44;transform:translate(-50%,-50%) scale(1.06)}
 .seat.random-swap-highlight{border-color:#ffe27a!important;background:#ffe27a!important;color:#172033!important;box-shadow:0 0 0 4px #ffe27a66,0 0 28px #ffe27a!important;transform:translate(-50%,-50%) scale(1.13);z-index:12}
 .seat.random-swap-highlight strong,.seat.random-swap-highlight .count{color:#172033!important}
+.seat.swap-position-animating{z-index:22!important;border-color:#ffe27a!important;box-shadow:0 0 0 2px #ffe27a88,0 0 28px #ffe27a99!important}
 .seat.me{border-style:dashed}
 .seat.me.active{border-style:solid}
 .seat.finished{border-color:var(--green);opacity:.85}
@@ -202,6 +203,9 @@ body:not(.noanim) .hand-card.anim-draw{animation:flashDraw .5s cubic-bezier(.22,
 .anim-place{animation:cardPlace .36s cubic-bezier(.22,1,.36,1),pileGlow .48s ease-out}
 .anim-draw{animation:cardDrawIn .38s cubic-bezier(.22,1,.36,1)}
 .anim-deck{animation:deckPulse .28s ease-out}
+.swap-flight-card{position:fixed;left:0;top:0;width:34px;height:48px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;border-radius:7px;background:linear-gradient(140deg,#f34b5c 0%,#c51f46 55%,#782344 100%);box-shadow:0 7px 18px #0009,inset 0 0 0 2px #ffffff22;color:#fff;font:1000 9px system-ui;letter-spacing:.4px;text-shadow:0 1px 2px #000;pointer-events:none;z-index:90;backface-visibility:hidden}
+.swap-flight-card:before{content:"";position:absolute;inset:4px 6px;border:1px solid #ffffffa8;border-radius:50%;transform:rotate(-24deg)}
+.swap-flight-card span{position:relative;z-index:1}
 
 @media(max-width:560px){
   header{padding:12px 15px}.logo{font-size:24px}main{padding:15px 11px 35px}.panel{padding:16px}
@@ -282,7 +286,7 @@ body.spectating:not(.pov) #game .hand-header,body.spectating:not(.pov) #hand,bod
 .random-wheel-label.active{color:#172033;background:#ffe27a;border-color:#fff;box-shadow:0 0 0 3px #ffe27a55,0 0 22px #ffe27a;z-index:3;text-shadow:none}
 .random-wheel-pointer{position:absolute;z-index:2;top:-8px;left:50%;transform:translateX(-50%);font-size:26px;color:#ffe27a;text-shadow:0 2px 5px #000}
 .random-wheel-overlay>strong{font-size:14px;text-shadow:0 2px 5px #000}
-.random-table-target{position:relative;z-index:9;width:max-content;max-width:100%;margin:8px auto 0;padding:8px 13px;border:1px solid #ffe27a;border-radius:999px;background:#172033f2;color:#ffe27a;font-size:11px;font-weight:950;letter-spacing:.35px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 0 18px #ffe27a55;pointer-events:none}
+.random-table-target{position:relative;z-index:9;width:max-content;max-width:100%;margin:8px auto 0;padding:8px 13px;border:1px solid #ffe27a;border-radius:999px;background:#172033f2;color:#ffe27a;font-size:11px;font-weight:950;letter-spacing:.35px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 0 18px #ffe27a55;pointer-events:none;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}.random-table-target #randomTableSkip{pointer-events:auto;flex:0 0 auto}
 .random-table-target.hidden{display:none}
 @media(max-width:850px){.event-log-panel{top:auto;right:8px;bottom:76px;width:min(320px,calc(100vw - 16px));min-width:0;height:min(38vh,280px)}.event-log-panel.collapsed{width:42px;height:42px}.event-log-panel:not(.collapsed) .event-log-head{min-height:42px}}
 @media(max-width:560px){
@@ -306,7 +310,7 @@ body.spectating:not(.pov) #game .hand-header,body.spectating:not(.pov) #hand,bod
 <body>
 <!-- VERSION: For each new change, increment the 3rd version number by 1 (for example, 2.1.1 -> 2.1.2). -->
 <!-- MAJOR CHANGE: For major feature additions or substantial UI updates, increment the 2nd version number by 1 and reset the 3rd number to 0 (for example, 2.0.24 -> 2.1.0). -->
-<div id="ver" style="position:fixed;right:6px;bottom:calc(2px + env(safe-area-inset-bottom,0px));z-index:30;font:600 10px system-ui;opacity:.55;pointer-events:none">v2.2.6</div>
+<div id="ver" style="position:fixed;right:6px;bottom:calc(2px + env(safe-area-inset-bottom,0px));z-index:30;font:600 10px system-ui;opacity:.55;pointer-events:none">v2.3.0</div>
 <div id="turnLight" aria-hidden="true"></div>
 <header>
   <div class="logo">WON</div>
@@ -511,7 +515,7 @@ body.spectating:not(.pov) #game .hand-header,body.spectating:not(.pov) #hand,bod
   <div class="rule-tags" id="activeRuleTags"></div>
   <div id="turnOrderDisplay" class="turn-order hidden" aria-live="polite"></div>
   <div class="table-view-controls"><button id="tableViewToggle" class="secondary small" type="button" aria-pressed="false">Table view: Your POV</button></div>
-  <div class="random-table-target hidden" id="randomTableTarget" aria-live="polite"></div>
+  <div class="random-table-target hidden" id="randomTableTarget" aria-live="polite"><span id="randomTableTargetText">RANDOMLY SELECTING A PLAYER…</span><button class="secondary small hidden" id="randomTableSkip" type="button">Skip animation</button></div>
 
   <div class="table-stage" id="tableStage">
     <svg class="direction-svg" id="directionSvg" viewBox="0 0 400 400" aria-hidden="true">
@@ -647,6 +651,7 @@ let randomSwapTimer=null, randomWheelInterval=null, lastWheelKey=null;
 let randomAnimationKey=null, randomAnimationStart=0;
 let randomWheelSoundTimer=null, randomWheelSoundKey=null;
 let randomWheelSoundActive=false, randomWheelSoundFinished=false;
+let lastRandomTargetName="", randomTableTargetClearTimer=null;
 let tableViewMode="pov";
 /* Uniform target selection: cryptographic randomness with rejection sampling avoids modulo bias. */
 function randomIndex(length){
@@ -1997,6 +2002,7 @@ function publicState(){
     lastTargetedId:game.lastTargetedId||null,
     prevTurnId:game.prevTurnId||null,
     pendingSwap:game.pendingSwap?{playerId:game.pendingSwap.playerId,kind:game.pendingSwap.kind||"hand",random:!!game.pendingSwap.random,allowSkip:!!game.pendingSwap.allowSkip,skipCount:game.pendingSwap.skipCount||0,cardLabel:game.pendingSwap.cardLabel||"Swap",bailout:!!game.pendingSwap.bailout,startedAt:game.pendingSwap.startedAt||0,wheelTargetId:game.pendingSwap.randomTargetId||null}:null,
+    lastSwap:game.lastSwap||null,
     eventLog:game.eventLog||[],
     autoDrawing:!!game.autoDrawing,
     winners:game.winners||[],
@@ -2315,6 +2321,7 @@ function resolvePendingSwap(targetId){
   if(randomSwapTimer)clearTimeout(randomSwapTimer);randomSwapTimer=null;
   game.pendingSwap=null;lastWheelKey=null;
   const kind=pending.kind||"hand";
+  game.lastSwap={id:uid(),actorId:actor.id,targetId:target.id,kind};
   if(kind==="position"){
     const actorIndex=players.indexOf(actor),targetIndex=players.indexOf(target);
     if(actorIndex<0||targetIndex<0)return false;
@@ -2921,12 +2928,13 @@ function startRandomWheelSound(animationKey){
   const tick=()=>{
     const elapsed=Math.max(0,performance.now()-randomAnimationStart);
     const remaining=RANDOM_SWAP_ANIM_MS-elapsed;
-    if(remaining<=0){randomWheelSoundTimer=null;return;}
-    /* Leave a clean tail before the synchronized result jingle so no tick overlaps it. */
-    if(remaining>75)playSfx("wheelTick");
+    /* The 28 ms tick naturally finishes immediately before the result jingle. */
+    if(remaining<=32){randomWheelSoundTimer=null;return;}
+    playSfx("wheelTick");
     const progress=Math.min(1,elapsed/RANDOM_SWAP_ANIM_MS);
     const delay=65+Math.round(170*progress*progress);
-    randomWheelSoundTimer=setTimeout(tick,Math.max(8,Math.min(delay,Math.max(8,remaining))));
+    const untilFinalTick=Math.max(8,remaining-32);
+    randomWheelSoundTimer=setTimeout(tick,Math.max(8,Math.min(delay,untilFinalTick)));
   };
   tick();
 }
@@ -2939,28 +2947,44 @@ function syncRandomWheelSound(pending,gameActive=true,animationKey=null){
   if(animationKey)startRandomWheelSound(animationKey);
 }
 function renderRandomWheel(s,pending){
-  const overlay=$("randomWheelOverlay"),wheel=$("randomWheel"),rotor=$("randomWheelRotor"),labelLayer=$("randomWheelLabels"),tableTarget=$("randomTableTarget");
+  const overlay=$("randomWheelOverlay"),wheel=$("randomWheel"),rotor=$("randomWheelRotor"),labelLayer=$("randomWheelLabels"),tableTarget=$("randomTableTarget"),tableTargetText=$("randomTableTargetText"),tableSkip=$("randomTableSkip");
   if(!overlay||!wheel||!rotor||!labelLayer)return;
-  /* Audio is synchronized to the same local animation clock in either display mode. */
   document.querySelectorAll(".seat.random-swap-highlight").forEach(el=>el.classList.remove("random-swap-highlight"));
   const tableMode=!!prefs.randomTableMode;
   overlay.classList.toggle("hidden",tableMode||!pending?.random||!s.active);
   if(!pending?.random||!s.active){
-    syncRandomWheelSound(null,!!s.active);
+    if(randomTableTargetClearTimer){clearTimeout(randomTableTargetClearTimer);randomTableTargetClearTimer=null}
+    const wasInProgress=randomWheelSoundActive&&!randomWheelSoundFinished;
+    if(wasInProgress){
+      /* A skip resolves the authoritative swap immediately. Start the jingle at that
+         exact transition and keep the final target visible while it plays. */
+      finishRandomWheelSound();
+      if(tableMode&&tableTarget&&tableTargetText&&lastRandomTargetName){
+        tableTargetText.textContent=`SWAPPING WITH ${lastRandomTargetName.toUpperCase()}`;
+        tableTarget.classList.remove("hidden");
+        if(randomTableTargetClearTimer)clearTimeout(randomTableTargetClearTimer);
+        randomTableTargetClearTimer=setTimeout(()=>{tableTarget?.classList.add("hidden");randomTableTargetClearTimer=null},900);
+      }
+    }else syncRandomWheelSound(null,!!s.active);
     if(randomWheelInterval)clearInterval(randomWheelInterval);
     randomWheelInterval=null;lastWheelKey=null;randomAnimationKey=null;
-    if(tableTarget){tableTarget.classList.add("hidden");tableTarget.textContent=""}
+    if(tableTarget&&!wasInProgress){tableTarget.classList.add("hidden");if(tableTargetText)tableTargetText.textContent=""}
+    if(tableSkip)tableSkip.classList.add("hidden");
     return;
   }
+  if(randomTableTargetClearTimer){clearTimeout(randomTableTargetClearTimer);randomTableTargetClearTimer=null}
   const actor=s.players.find(x=>x.id===pending.playerId);
   const others=s.players.filter(x=>x.id!==pending.playerId&&!(s.winners||[]).some(w=>w.id===x.id)&&!(s.disconnectedIds||[]).includes(x.id));
   const targetPlayer=s.players.find(x=>x.id===pending.wheelTargetId&&x.id!==pending.playerId&&!(s.winners||[]).some(w=>w.id===x.id)&&!(s.disconnectedIds||[]).includes(x.id));
   if(!others.length||!targetPlayer){
     if(randomWheelInterval)clearInterval(randomWheelInterval);
     randomWheelInterval=null;
-    if(tableTarget){tableTarget.textContent="SELECTING AN ELIGIBLE PLAYER…";tableTarget.classList.toggle("hidden",!tableMode)}
+    if(tableTargetText)tableTargetText.textContent="SELECTING AN ELIGIBLE PLAYER…";
+    if(tableTarget)tableTarget.classList.toggle("hidden",!tableMode);
+    if(tableSkip)tableSkip.classList.add("hidden");
     return;
   }
+  lastRandomTargetName=targetPlayer.name;
   const targetIndex=others.findIndex(x=>x.id===targetPlayer.id);
   if(targetIndex<0)return;
   const key=`${pending.startedAt}|${pending.playerId}|${pending.wheelTargetId}|${others.map(x=>x.id).join(",")}`;
@@ -2970,7 +2994,6 @@ function renderRandomWheel(s,pending){
     if(randomWheelInterval)clearInterval(randomWheelInterval);
     randomWheelInterval=null;
     randomAnimationKey=key;
-    /* Use a local monotonic clock. Host and guest wall clocks may be out of sync. */
     randomAnimationStart=performance.now();
     const radius=Math.round((wheel.clientWidth||250)*(others.length>=6?.42:.37));
     const labelMax=Math.max(44,Math.min(100,Math.floor((2*Math.PI*radius/others.length)*.78)));
@@ -2982,6 +3005,8 @@ function renderRandomWheel(s,pending){
     lastWheelKey=key;
   }
   syncRandomWheelSound(pending,true,key);
+  const maySkip=!!(pending.playerId===s.you||actor?.bot);
+  if(tableSkip)tableSkip.classList.toggle("hidden",!tableMode||!maySkip);
   const updateHighlight=()=>{
     const elapsed=Math.max(0,performance.now()-randomAnimationStart);
     const progress=Math.min(1,elapsed/RANDOM_SWAP_ANIM_MS);
@@ -2989,7 +3014,6 @@ function renderRandomWheel(s,pending){
     const totalRotation=-(360*5+targetIndex*slice);
     const rotation=totalRotation*eased;
     rotor.style.transform=`rotate(${rotation}deg)`;
-    /* Labels orbit with the wheel but remain upright. */
     const wheelSize=wheel.clientWidth||250,center=wheelSize/2;
     const radius=Math.round(wheelSize*(others.length>=6?.42:.37));
     labelLayer.querySelectorAll("[data-wheel-player]").forEach(label=>{
@@ -2998,28 +3022,16 @@ function renderRandomWheel(s,pending){
       label.style.left=`${center+Math.cos(radians)*radius}px`;
       label.style.top=`${center+Math.sin(radians)*radius}px`;
     });
-    /* During the final 28%, lock the table indicator to the exact authoritative target ID.
-       This prevents the last visible seat from differing from the player actually swapped. */
     if(tableMode){
-      const revealAt=.72;
-      let activeId;
-      if(progress>=revealAt)activeId=targetPlayer.id;
-      else{
-        const cycleProgress=progress/revealAt;
-        const step=Math.floor(cycleProgress*steps);
-        activeId=others[step%others.length]?.id||null;
-      }
+      /* Keep cycling through every eligible seat for the complete sound/animation.
+         Only snap to the server-selected target on the exact frame the jingle starts. */
+      const activeId=progress>=1?targetPlayer.id:others[Math.floor(progress*steps)%others.length]?.id;
       const seat=[...document.querySelectorAll(".seat[data-seat]")].find(el=>el.dataset.seat===activeId);
       if(seat)seat.classList.add("random-swap-highlight");
-      if(tableTarget){
-        if(progress>=revealAt){
-          tableTarget.textContent=`SWAPPING WITH ${targetPlayer.name.toUpperCase()}`;
-          tableTarget.classList.remove("hidden");
-        }else{
-          tableTarget.textContent="RANDOMLY SELECTING A PLAYER…";
-          tableTarget.classList.remove("hidden");
-        }
-      }
+      if(tableTargetText)tableTargetText.textContent=progress>=1
+        ?`SWAPPING WITH ${targetPlayer.name.toUpperCase()}`
+        :"RANDOMLY SELECTING A PLAYER…";
+      if(tableTarget)tableTarget.classList.remove("hidden");
     }else if(tableTarget){tableTarget.classList.add("hidden")}
     if(progress>=1){
       finishRandomWheelSound();
@@ -3027,14 +3039,14 @@ function renderRandomWheel(s,pending){
     }
   };
   updateHighlight();
-  if(!randomWheelInterval && performance.now()-randomAnimationStart<RANDOM_SWAP_ANIM_MS)randomWheelInterval=setInterval(()=>{
+  if(!randomWheelInterval&&performance.now()-randomAnimationStart<RANDOM_SWAP_ANIM_MS)randomWheelInterval=setInterval(()=>{
     document.querySelectorAll(".seat.random-swap-highlight").forEach(el=>el.classList.remove("random-swap-highlight"));
     updateHighlight();
   },16);
   const noun=pending.kind==="position"?"positions":"hands";
   $("randomWheelStatus").textContent=`${actor?.name||"A player"} is randomly swapping ${noun}…`;
-  const skip=$("randomWheelSkip");
-  if(skip){const maySkip=!!(pending.playerId===s.you||actor?.bot);skip.classList.toggle("hidden",!maySkip)}
+  const popupSkip=$("randomWheelSkip");
+  if(popupSkip)popupSkip.classList.toggle("hidden",tableMode||!maySkip);
 }
 function showTargetPicker(s){
   const tp = $("targetPicker");
@@ -3092,6 +3104,7 @@ function renderState(s){
   showStats(s.stats);
   if(!s)return;
   const prev=lastState;
+  const oldSeatRects=new Map([...document.querySelectorAll("#seatLayer .seat[data-seat]")].map(el=>[el.dataset.seat,el.getBoundingClientRect()]));
   const oldPile=$("discardCard").cloneNode(true), rects={};
   const playedEl=s.top&&$("hand").querySelector(`[data-card="${CSS.escape(s.top.id)}"]`);
   if(playedEl)rects[s.top.id]=playedEl.getBoundingClientRect();
@@ -3389,7 +3402,7 @@ function renderState(s){
     waitingForColor=false;pendingCardIds=null;pendingTargetColor=null;
   }
   $("drawPile").innerHTML=s.peek?`<span>WON</span><i class="${s.peek.color}">${renderCardFace(s.peek.value)||"W"}</i>`:"<span>WON</span>";
-  if(prev&&prev!==s)animate(prev,s,oldPile,rects);
+  if(prev&&prev!==s)animate(prev,s,oldPile,rects,oldSeatRects);
   if(prev&&prev.dark!==s.dark&&prefs.anim)flipCards(oldFaces,oldPile);
   $("gameLog").textContent=`${s.watching?"You're spectating (click a player to see their view) · ":""}${s.players.length} players · ${s.deckCount} cards in draw pile · ${s.currentColor.toUpperCase()} is active`;
 }
@@ -3798,6 +3811,7 @@ function toggleEventLog(){const panel=$("eventLogPanel");if(!panel)return;panel.
 $("logBtn").addEventListener("click",()=>{const panel=$("eventLogPanel");if(panel.classList.contains("collapsed"))toggleEventLog();else{panel.classList.add("collapsed");$("eventLogToggle").textContent="Expand"}});
 $("eventLogToggle").addEventListener("click",toggleEventLog);
 $("randomWheelSkip").addEventListener("click",()=>sendHost({type:"skipRandomSwap"}));
+$("randomTableSkip").addEventListener("click",()=>sendHost({type:"skipRandomSwap"}));
 
 function leave(){
   session++;
@@ -3939,7 +3953,60 @@ function flipCards(oldFaces,oldPile){
     };
   });
 }
-function animate(prev,s,oldPile,rects){
+function animatePositionSwap(event,oldSeatRects){
+  const ids=[event.actorId,event.targetId];
+  ids.forEach((id,index)=>{
+    const el=[...document.querySelectorAll("#seatLayer .seat[data-seat]")].find(node=>node.dataset.seat===id);
+    const oldRect=oldSeatRects?.get(id);
+    if(!el||!oldRect)return;
+    const nextRect=el.getBoundingClientRect();
+    const dx=(oldRect.left+oldRect.width/2)-(nextRect.left+nextRect.width/2);
+    const dy=(oldRect.top+oldRect.height/2)-(nextRect.top+nextRect.height/2);
+    if(Math.hypot(dx,dy)<8)return;
+    el.classList.add("swap-position-animating");
+    const sign=index===0?-1:1;
+    const effect=el.animate([
+      {translate:`${dx}px ${dy}px`,scale:".88",rotate:`${sign*-7}deg`,filter:"brightness(1.15)"},
+      {translate:`${dx*.58}px ${dy*.58-42}px`,scale:"1.1",rotate:`${sign*5}deg`,filter:"brightness(1.35)",offset:.58},
+      {translate:`${dx*.2}px ${dy*.2-16}px`,scale:"1.04",rotate:`${sign*-2}deg`,filter:"brightness(1.15)",offset:.84},
+      {translate:"0px 0px",scale:"1",rotate:"0deg",filter:"none"}
+    ],{duration:760,easing:"cubic-bezier(.2,.8,.25,1)",fill:"both"});
+    effect.onfinish=()=>{el.classList.remove("swap-position-animating");effect.cancel()};
+    effect.oncancel=()=>el.classList.remove("swap-position-animating");
+  });
+}
+function animateHandSwap(event,oldSeatRects){
+  const getSeat=id=>[...document.querySelectorAll("#seatLayer .seat[data-seat]")].find(node=>node.dataset.seat===id);
+  const a=getSeat(event.actorId),b=getSeat(event.targetId);
+  if(!a||!b)return;
+  const ar=oldSeatRects?.get(event.actorId)||a.getBoundingClientRect();
+  const br=oldSeatRects?.get(event.targetId)||b.getBoundingClientRect();
+  const ac={x:ar.left+ar.width/2,y:ar.top+ar.height/2};
+  const bc={x:br.left+br.width/2,y:br.top+br.height/2};
+  const dx=bc.x-ac.x,dy=bc.y-ac.y,dist=Math.max(1,Math.hypot(dx,dy));
+  const perp={x:-dy/dist,y:dx/dist};
+  const fly=(from,to,stream,index)=>{
+    const el=document.createElement("div");
+    el.className="swap-flight-card";el.setAttribute("aria-hidden","true");el.innerHTML="<span>WON</span>";
+    const stagger=(index-1.5)*7;
+    const start={x:from.x+perp.x*stagger*.25,y:from.y+perp.y*stagger*.25};
+    const end={x:to.x+perp.x*stagger*.25,y:to.y+perp.y*stagger*.25};
+    const vx=end.x-start.x,vy=end.y-start.y;
+    const lane=stream*(28+Math.abs(stagger));
+    const midX=vx*.5+perp.x*lane,midY=vy*.5+perp.y*lane-30;
+    el.style.left=`${start.x-17}px`;el.style.top=`${start.y-24}px`;
+    document.body.appendChild(el);
+    const effect=el.animate([
+      {transform:"translate(0px,0px) rotate(-13deg) scale(.78)",opacity:0},
+      {transform:`translate(${midX}px,${midY}px) rotate(8deg) scale(1.08)`,opacity:1,offset:.46},
+      {transform:`translate(${vx}px,${vy}px) rotate(0deg) scale(.82)`,opacity:0}
+    ],{duration:680,delay:index*75,easing:"cubic-bezier(.2,.72,.28,1)",fill:"forwards"});
+    effect.onfinish=()=>el.remove();effect.oncancel=()=>el.remove();
+  };
+  /* Concealed card backs travel in both directions to show a true exchange. */
+  for(let i=0;i<4;i++){fly(ac,bc,1,i);fly(bc,ac,-1,i)}
+}
+function animate(prev,s,oldPile,rects,oldSeatRects){
   if(!prefs.anim)return;
   const rect=el=>el?.getBoundingClientRect();
   const seat=id=>$("seatLayer").children[s.players.findIndex(p=>p.id===id)];
@@ -3958,6 +4025,11 @@ function animate(prev,s,oldPile,rects){
   for(const p of s.players){
     const old=prev.players.find(x=>x.id===p.id);
     if(old&&p.count>old.count&&p.id!==s.you)for(let i=0;i<Math.min(4,p.count-old.count);i++)fly(rect($("drawPile")),seat(p.id),$("drawPile"),null,[1,.25],[1,.1],i*90);
+  }
+  const swapEvent=s.lastSwap;
+  if(swapEvent?.id&&swapEvent.id!==prev.lastSwap?.id){
+    if(swapEvent.kind==="position")animatePositionSwap(swapEvent,oldSeatRects);
+    else if(swapEvent.kind==="hand")animateHandSwap(swapEvent,oldSeatRects);
   }
 }
 
