@@ -271,9 +271,10 @@ body.spectating:not(.pov) #game .hand-header,body.spectating:not(.pov) #hand,bod
 .random-wheel-overlay.hidden{display:none}
 .random-wheel-wrap{position:relative;width:min(250px,54vw);aspect-ratio:1}
 .random-wheel{position:absolute;inset:0;border:2px solid #f5d76e;border-radius:50%;background:radial-gradient(circle,#152139 0 25%,#1c2a43 26% 100%);box-shadow:0 0 0 4px #111827,0 8px 28px #000a;overflow:visible}
-.random-wheel-rotor{position:absolute;inset:0;border-radius:50%;transition:none;will-change:transform}
-.random-wheel-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:#101827;border:3px solid #f5d76e;font-size:23px;box-shadow:0 3px 12px #0008;pointer-events:none}
-.random-wheel-label{position:absolute;left:50%;top:50%;width:fit-content;min-width:64px;max-width:100px;padding:7px 10px;transform-origin:center;font-size:11px;font-weight:900;color:#fff;background:#293955;border:1px solid #ffffff35;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;text-shadow:0 1px 3px #0008;transition:background .08s,border-color .08s,box-shadow .08s,color .08s;z-index:1}
+.random-wheel-rotor{position:absolute;inset:0;border-radius:50%;transition:none;will-change:transform;background:conic-gradient(from -22.5deg,#263a59 0deg 45deg,#1b2a43 45deg 90deg,#263a59 90deg 135deg,#1b2a43 135deg 180deg,#263a59 180deg 225deg,#1b2a43 225deg 270deg,#263a59 270deg 315deg,#1b2a43 315deg 360deg);box-shadow:inset 0 0 0 2px #ffffff24,inset 0 0 0 12px #ffffff08}
+.random-wheel-label-layer{position:absolute;inset:0;pointer-events:none}
+.random-wheel-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:#101827;border:3px solid #f5d76e;font-size:23px;box-shadow:0 3px 12px #0008;pointer-events:none;z-index:4}
+.random-wheel-label{position:absolute;left:50%;top:50%;width:fit-content;min-width:64px;max-width:100px;padding:7px 10px;transform:translate(-50%,-50%);font-size:11px;font-weight:900;color:#fff;background:#293955;border:1px solid #ffffff35;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;text-shadow:0 1px 3px #0008;transition:background .08s,border-color .08s,box-shadow .08s,color .08s;z-index:1}
 .random-wheel-label.active{color:#172033;background:#ffe27a;border-color:#fff;box-shadow:0 0 0 3px #ffe27a55,0 0 22px #ffe27a;z-index:3;text-shadow:none}
 .random-wheel-pointer{position:absolute;z-index:2;top:-8px;left:50%;transform:translateX(-50%);font-size:26px;color:#ffe27a;text-shadow:0 2px 5px #000}
 .random-wheel-overlay>strong{font-size:14px;text-shadow:0 2px 5px #000}
@@ -299,7 +300,7 @@ body.spectating:not(.pov) #game .hand-header,body.spectating:not(.pov) #hand,bod
 <body>
 <!-- VERSION: For each new change, increment the 3rd version number by 1 (for example, 2.1.1 -> 2.1.2). -->
 <!-- MAJOR CHANGE: For major feature additions or substantial UI updates, increment the 2nd version number by 1 and reset the 3rd number to 0 (for example, 2.0.24 -> 2.1.0). -->
-<div id="ver" style="position:fixed;right:6px;bottom:calc(2px + env(safe-area-inset-bottom,0px));z-index:30;font:600 10px system-ui;opacity:.55;pointer-events:none">v2.2.0</div>
+<div id="ver" style="position:fixed;right:6px;bottom:calc(2px + env(safe-area-inset-bottom,0px));z-index:30;font:600 10px system-ui;opacity:.55;pointer-events:none">v2.2.2</div>
 <div id="turnLight" aria-hidden="true"></div>
 <header>
   <div class="logo">WON</div>
@@ -517,7 +518,7 @@ body.spectating:not(.pov) #game .hand-header,body.spectating:not(.pov) #hand,bod
     <div class="dir-label" id="dirLabel">↻ CLOCKWISE</div>
     <div class="seat-layer" id="seatLayer"></div>
     <div class="bubble-layer" id="bubbleLayer"></div>
-    <div class="random-wheel-overlay hidden" id="randomWheelOverlay"><div class="random-wheel-wrap"><div class="random-wheel-pointer">▼</div><div class="random-wheel" id="randomWheel"><div class="random-wheel-rotor" id="randomWheelRotor"></div><span class="random-wheel-center">🎲</span></div></div><strong id="randomWheelStatus">Randomly choosing a player…</strong><button class="secondary small hidden" id="randomWheelSkip" type="button">Skip animation</button></div>
+    <div class="random-wheel-overlay hidden" id="randomWheelOverlay"><div class="random-wheel-wrap"><div class="random-wheel-pointer">▼</div><div class="random-wheel" id="randomWheel"><div class="random-wheel-rotor" id="randomWheelRotor"></div><div class="random-wheel-label-layer" id="randomWheelLabels"></div><span class="random-wheel-center">🎲</span></div></div><strong id="randomWheelStatus">Randomly choosing a player…</strong><button class="secondary small hidden" id="randomWheelSkip" type="button">Skip animation</button></div>
     <div class="table-center">
       <div class="pile"><small>DRAW PILE</small><button class="card back" id="drawPile" type="button"><span>WON</span></button></div>
       <div class="pile">
@@ -633,6 +634,18 @@ let pendingTargetColor=null;
 let autoDrawInterval=null;
 const RANDOM_SWAP_ANIM_MS=2000;
 let randomSwapTimer=null, randomWheelInterval=null, lastWheelKey=null;
+let randomWheelSoundTimer=null, randomWheelSoundKey=null;
+/* Uniform target selection: cryptographic randomness with rejection sampling avoids modulo bias. */
+function randomIndex(length){
+  if(!Number.isInteger(length)||length<=0)return -1;
+  const cryptoApi=globalThis.crypto;
+  if(cryptoApi?.getRandomValues){
+    const range=0x100000000,limit=range-(range%length),buffer=new Uint32Array(1);
+    do{cryptoApi.getRandomValues(buffer)}while(buffer[0]>=limit);
+    return buffer[0]%length;
+  }
+  return Math.floor(Math.random()*length);
+}
 let autoGen=0, lastRingKey=null;
 let pingInterval=null;
 let myPing=null;
@@ -686,6 +699,8 @@ function playSfx(type){
     else if(type==="catch"){ tone(220,0.12,0,"sawtooth",0.12); tone(165,0.18,0.1,"sawtooth",0.12); }
     else if(type==="ring"){ tone(1046,0.4,0,"sine",0.17); tone(2093,0.3,0,"sine",0.05); tone(1046,0.4,0.22,"sine",0.17); tone(2093,0.3,0.22,"sine",0.05); tone(1568,0.55,0.44,"sine",0.14); }
     else if(type==="chat"){ tone(880,0.07,0,"sine",0.08); tone(1175,0.09,0.06,"sine",0.07); }
+    else if(type==="wheelTick"){ tone(1180,0.028,0,"square",0.045,760); tone(1760,0.018,0.004,"sine",0.018); }
+    else if(type==="wheelStop"){ tone(620,0.075,0,"triangle",0.12,420); tone(930,0.11,0.025,"sine",0.07,1240); }
     else if(type==="dc"){ tone(390,0.14,0,"sine",0.1); tone(290,0.2,0.12,"sine",0.1); }
     else if(type==="win"){ tone(523,0.12,0,"triangle",0.14); tone(659,0.12,0.12,"triangle",0.14); tone(784,0.12,0.24,"triangle",0.14); tone(1046,0.3,0.36,"triangle",0.16); }
   }catch(e){}
@@ -1780,6 +1795,16 @@ function botTurn(){
       if(isPlusCard(c.value))score+=difficulty==="easy"?1:4;
       if(c.color!=="wild")score+=p.hand.filter(x=>x.color===c.color).length*.35;
       if(c.color==="wild")score+=difficulty==="hard"?-1:0;
+      if(isSwapActionCard(c.value)){
+        const rivalHands=players.filter(x=>x.id!==p.id&&!isFinished(x.id)&&!x.disconnected).map(x=>x.hand.length);
+        const smallestRival=rivalHands.length?Math.min(...rivalHands):p.hand.length;
+        const handAdvantage=p.hand.length-smallestRival;
+        if(handAdvantage>0){
+          score+=Math.min(20,8+handAdvantage*2);
+          if(isSwapHand(c.value))score+=10; /* give the bot a chance to hand its larger hand to the smallest rival */
+          else if(isRandomSwapHand(c.value))score+=4; /* still useful, but the random target makes it less reliable */
+        }else score-=3;
+      }
       if(threat&&threat.hand.length<=2&&difficulty!=="easy"&&(c.value==="Skip"||c.value==="Reverse"||c.value==="RS"||isPlusCard(c.value)))score+=10;
       if(difficulty==="easy")score+=Math.random()*5;
       if(difficulty==="normal")score+=Math.random()*2;
@@ -1847,7 +1872,7 @@ function startGame(){
   if(!isHost||players.filter(p=>!p.disconnected).length<2||roomStarted)return;
   stopAutoDraw();
   if(randomSwapTimer)clearTimeout(randomSwapTimer);randomSwapTimer=null;
-  if(randomWheelInterval)clearInterval(randomWheelInterval);randomWheelInterval=null;lastWheelKey=null;
+  if(randomWheelInterval)clearInterval(randomWheelInterval);randomWheelInterval=null;lastWheelKey=null;stopRandomWheelSound();
   readBotOptions();
   stopBotTimers();
   rules=readRulesFromUI();
@@ -2222,7 +2247,7 @@ function resolvePendingSwap(targetId){
   let target=players.find(pl=>pl.id===targetId&&pl.id!==pending.playerId&&!isFinished(pl.id)&&!pl.disconnected);
   if(!target&&pending.random){
     const candidates=eligibleSwapTargets(actor||{id:pending.playerId});
-    target=candidates.length?candidates[Math.floor(Math.random()*candidates.length)]:null;
+    target=candidates.length?candidates[randomIndex(candidates.length)]:null;
   }
   if(!actor||!target)return false;
   if(randomSwapTimer)clearTimeout(randomSwapTimer);randomSwapTimer=null;
@@ -2327,7 +2352,7 @@ function executePlay(p, rawCards, chosenColor, targetId){
       nextTurn(0);game.lastMsg=`${p.name} played ${cardName(lastCard.value)}, but there was nobody else to swap with. ${current().name}'s turn.`;broadcastState();return;
     }
     const pending={playerId:p.id,kind,random,allowSkip:!random&&count>=2,skipCount:0,cardLabel:count>1?`${count}× ${cardName(lastCard.value)}`:cardName(lastCard.value),bailout,startedAt:Date.now()};
-    if(random)pending.randomTargetId=candidates[Math.floor(Math.random()*candidates.length)].id;
+    if(random)pending.randomTargetId=candidates[randomIndex(candidates.length)].id;
     game.pendingSwap=pending;
     if(bailout)addGameLog(`${p.name} used a position swap to redirect the pending + chain.`);
     game.lastMsg=random?`${p.name} played ${pending.cardLabel}! The wheel is choosing someone to swap ${kind==="hand"?"hands":"positions"} with...`:`${p.name} played ${pending.cardLabel}! Choose someone to swap ${kind==="hand"?"hands":"positions"} with.`;
@@ -2689,7 +2714,7 @@ function resolveVoteKick(){
 
 function finishGame(text){
   stopAutoDraw();
-  if(randomSwapTimer)clearTimeout(randomSwapTimer);randomSwapTimer=null;lastWheelKey=null;
+  if(randomSwapTimer)clearTimeout(randomSwapTimer);randomSwapTimer=null;lastWheelKey=null;stopRandomWheelSound();
   if(botUnoCatchTimer)clearTimeout(botUnoCatchTimer);
   botUnoCatchTimer=null;
   game.pendingTargetReturnId=null;game.pendingTargetOriginId=null;
@@ -2701,7 +2726,7 @@ function finishGame(text){
 }
 function endHostGame(reason){
   stopAutoDraw();
-  if(randomSwapTimer)clearTimeout(randomSwapTimer);randomSwapTimer=null;lastWheelKey=null;
+  if(randomSwapTimer)clearTimeout(randomSwapTimer);randomSwapTimer=null;lastWheelKey=null;stopRandomWheelSound();
   if(isHost){for(const c of connections.values())send(c,{type:"ended",reason});}
   setMessage(reason);game=null;roomStarted=false;badge("ROOM ENDED");
 }
@@ -2805,9 +2830,32 @@ function renderEventLog(s){
     if(atBottom)list.scrollTop=list.scrollHeight;
   }
 }
+function stopRandomWheelSound(){
+  if(randomWheelSoundTimer)clearTimeout(randomWheelSoundTimer);
+  randomWheelSoundTimer=null;randomWheelSoundKey=null;
+}
+function syncRandomWheelSound(pending){
+  if(!pending?.random){stopRandomWheelSound();return}
+  const startedAt=pending.startedAt||Date.now();
+  const key=`${startedAt}|${pending.playerId}`;
+  if(key===randomWheelSoundKey)return;
+  stopRandomWheelSound();randomWheelSoundKey=key;
+  const tick=()=>{
+    const elapsed=Math.max(0,Date.now()-startedAt);
+    if(elapsed>=RANDOM_SWAP_ANIM_MS){playSfx("wheelStop");randomWheelSoundTimer=null;return}
+    playSfx("wheelTick");
+    const progress=Math.min(1,elapsed/RANDOM_SWAP_ANIM_MS);
+    /* A roulette-like cadence: quick clicks at first, gradually slowing to the result. */
+    const delay=65+Math.round(170*progress*progress);
+    randomWheelSoundTimer=setTimeout(tick,delay);
+  };
+  tick();
+}
 function renderRandomWheel(s,pending){
-  const overlay=$("randomWheelOverlay"),wheel=$("randomWheel"),rotor=$("randomWheelRotor");
-  if(!overlay||!wheel||!rotor)return;
+  const overlay=$("randomWheelOverlay"),wheel=$("randomWheel"),rotor=$("randomWheelRotor"),labelLayer=$("randomWheelLabels");
+  if(!overlay||!wheel||!rotor||!labelLayer)return;
+  /* Audio is synchronized to the random-swap state, not to popup/table display mode. */
+  syncRandomWheelSound(pending);
   document.querySelectorAll(".seat.random-swap-highlight").forEach(el=>el.classList.remove("random-swap-highlight"));
   const tableMode=!!prefs.randomTableMode;
   overlay.classList.toggle("hidden",tableMode||!pending?.random||!s.active);
@@ -2821,16 +2869,16 @@ function renderRandomWheel(s,pending){
   const key=`${pending.startedAt}|${pending.playerId}|${pending.wheelTargetId}|${others.map(x=>x.id).join(",")}`;
   const targetIndex=Math.max(0,others.findIndex(x=>x.id===pending.wheelTargetId));
   const steps=Math.max(16,Math.min(36,others.length*6));
+  const slice=360/others.length;
   if(key!==lastWheelKey){
     if(randomWheelInterval)clearInterval(randomWheelInterval);
     randomWheelInterval=null;
-    const slice=360/others.length;
     const radius=Math.round((wheel.clientWidth||250)*(others.length>=6?.42:.37));
     const labelMax=Math.max(44,Math.min(100,Math.floor((2*Math.PI*radius/others.length)*.78)));
     const labelMin=Math.min(64,labelMax);
-    rotor.innerHTML=others.map((pl,i)=>{
+    labelLayer.innerHTML=others.map((pl,i)=>{
       const angle=i*slice-90;
-      return `<span class="random-wheel-label" data-wheel-player="${escapeHtml(pl.id)}" style="min-width:${labelMin}px;max-width:${labelMax}px;transform:translate(-50%,-50%) rotate(${angle}deg) translateY(-${radius}px) rotate(${-angle}deg)">${escapeHtml(pl.name.slice(0,14))}</span>`;
+      return `<span class="random-wheel-label" data-wheel-player="${escapeHtml(pl.id)}" data-base-angle="${angle}" style="min-width:${labelMin}px;max-width:${labelMax}px">${escapeHtml(pl.name.slice(0,14))}</span>`;
     }).join("");
     lastWheelKey=key;
   }
@@ -2838,9 +2886,19 @@ function renderRandomWheel(s,pending){
     const elapsed=Math.max(0,Date.now()-(pending.startedAt||Date.now()));
     const progress=Math.min(1,elapsed/RANDOM_SWAP_ANIM_MS);
     const eased=1-Math.pow(1-progress,3.2);
-    const totalRotation=-(360*5+targetIndex*(360/others.length));
-    rotor.style.transform=`rotate(${totalRotation*eased}deg)`;
-    /* In table mode the yellow indicator cycles around actual seats; popup mode spins the wheel beneath its fixed top pointer. */
+    const totalRotation=-(360*5+targetIndex*slice);
+    const rotation=totalRotation*eased;
+    rotor.style.transform=`rotate(${rotation}deg)`;
+    /* Labels travel around the spinning wheel, but their text remains upright. */
+    const wheelSize=wheel.clientWidth||250,center=wheelSize/2;
+    const radius=Math.round(wheelSize*(others.length>=6?.42:.37));
+    labelLayer.querySelectorAll("[data-wheel-player]").forEach(label=>{
+      const base=Number(label.dataset.baseAngle)||0;
+      const radians=(base+rotation)*Math.PI/180;
+      label.style.left=`${center+Math.cos(radians)*radius}px`;
+      label.style.top=`${center+Math.sin(radians)*radius}px`;
+    });
+    /* In table mode the yellow indicator cycles around actual seats and lands on the independently chosen target. */
     if(tableMode){
       const step=Math.min(steps-1,Math.floor(eased*steps));
       const index=progress>=1?targetIndex:(step%others.length);
@@ -3638,7 +3696,7 @@ function leave(){
   if(lateDestroy)setTimeout(()=>{try{lateDestroy.destroy()}catch(e){}},300);
   isHost=false;hostSpectating=false;spectatorName="";myId=null;hostId=null;myPlayerId=null;connections.clear();players=[];game=null;
   roomStarted=false;hasDrawn=false;drawnCardId=null;waitingForColor=false;selectedCardIds=[];pendingCardIds=null;pendingTargetColor=null;
-  if(randomSwapTimer)clearTimeout(randomSwapTimer);randomSwapTimer=null;lastWheelKey=null;
+  if(randomSwapTimer)clearTimeout(randomSwapTimer);randomSwapTimer=null;lastWheelKey=null;stopRandomWheelSound();
   $("eventLogPanel")?.classList.add("collapsed");
   prevTopId=null;prevDeckCount=null;prevHandIds=new Set();lastState=null;povId=null;
   resetChat();badge("OFFLINE");status("You left the room.");show("setup");
@@ -3684,8 +3742,11 @@ const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){alert
 const saveName=v=>{try{localStorage.setItem("wonName",JSON.stringify(v.trim().slice(0,16)))}catch(e){}};
 $("playerName").value=String(load("wonName",$("playerName").value)).slice(0,16);
 $("playerName").addEventListener("input",e=>saveName(e.target.value));
-const prefs=load("wonPrefs",{sfx:true,anim:true,showTurnOrder:true,randomTableMode:false});
+const prefs=load("wonPrefs",{sfx:true,anim:true,showTurnOrder:true,randomTableMode:true});
 if(typeof prefs.showTurnOrder!=="boolean")prefs.showTurnOrder=true;
+/* One-time migration: make the direct-table indicator the default for existing installs too. */
+if(!prefs.randomTableModeDefaultMigrated){prefs.randomTableMode=true;prefs.randomTableModeDefaultMigrated=true;store("wonPrefs",prefs)}
+if(typeof prefs.randomTableMode!=="boolean")prefs.randomTableMode=true;
 function applyPrefs(){sfxMuted=!prefs.sfx;document.body.classList.toggle("noanim",!prefs.anim);$("optSfx").checked=prefs.sfx;$("optAnim").checked=prefs.anim;$("optTurnOrder").checked=prefs.showTurnOrder!==false;$("optRandomTableMode").checked=!!prefs.randomTableMode}
 $("optStack").checked=prefs.stack!==false;
 $("optStackAt").value=stackAt();
